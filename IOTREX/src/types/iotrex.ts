@@ -92,10 +92,11 @@ export interface SubMainNodeConfig {
   zoneIndex: number;
   zoneName: string;
   enabled: boolean;
+  // STM32 Zone Sub-Node
   dht11: true; // FIXED x1 (Temperature & Humidity)
-  mq135: true; // FIXED x1 (Air Quality)
+  mq135: true; // FIXED x1 (Air Quality ppm)
   soilMoistureV02: true; // FIXED x1 (Capacitive Soil Moisture v0.2)
-  mq2: boolean; // OPTIONAL x1 (Smoke / Gas Leak)
+  mq2: true; // FIXED x1 (Smoke / Gas Leak)
 }
 
 export interface FarmHardwareConfig {

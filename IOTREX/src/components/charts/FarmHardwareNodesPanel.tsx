@@ -60,7 +60,7 @@ function defaultHardwareForFarm(farm: FarmSummary): FarmHardwareConfig {
       dht11: true,
       mq135: true,
       soilMoistureV02: true,
-      mq2: false,
+      mq2: true,
     })),
   };
 }

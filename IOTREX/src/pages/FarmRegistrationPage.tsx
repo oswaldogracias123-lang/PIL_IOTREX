@@ -164,7 +164,6 @@ export function FarmRegistrationPage() {
   const [optTds, setOptTds] = useState(false);
   const [optPhLevel, setOptPhLevel] = useState(false);
   const [subNodeEnabledMap, setSubNodeEnabledMap] = useState<Record<number, boolean>>({});
-  const [subNodeMq2Map, setSubNodeMq2Map] = useState<Record<number, boolean>>({});
 
   // Step 4: Farmer Profile + Photos + Aadhaar + Govt Farmer Details
   const [farmerFullName, setFarmerFullName] = useState('');
@@ -844,7 +843,7 @@ export function FarmRegistrationPage() {
           dht11: true,
           mq135: true,
           soilMoistureV02: true,
-          mq2: (subNodeEnabledMap[z.index] ?? true) && Boolean(subNodeMq2Map[z.index]),
+          mq2: true,
         })),
       };
 
@@ -1343,10 +1342,10 @@ export function FarmRegistrationPage() {
                       </div>
                       <div>
                         <p className="text-sm font-bold text-foreground">
-                          Sub-Main Nodes × {subdividedZones.length} Zones
+                          STM32 Sub-Main Nodes × {subdividedZones.length} Zones
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                          Fixed: DHT11 ×1 · MQ135 ×1 · Capacitive Soil Moisture v0.2 ×1
+                          Fixed: STM32 · Capacitive Soil Moisture v0.2 ×1 · DHT11 ×1 · MQ135 ×1 · MQ2 ×1
                         </p>
                       </div>
                     </div>
@@ -1355,13 +1354,12 @@ export function FarmRegistrationPage() {
                   <div className="max-h-44 space-y-2 overflow-y-auto pr-1">
                     {subdividedZones.map((z) => {
                       const enabled = subNodeEnabledMap[z.index] ?? true;
-                      const mq2On = Boolean(subNodeMq2Map[z.index]);
                       return (
-                        <div key={z.index} className="rounded-xl border border-[#EAEBE6] bg-white p-2.5 text-xs space-y-2">
+                        <div key={z.index} className="rounded-xl border border-[#EAEBE6] bg-white p-2.5 text-xs space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-2 font-semibold text-foreground">
                               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: z.colorHex }} />
-                              {z.name} Sub-Node
+                              {z.name} STM32 Sub-Node
                             </span>
                             <Switch
                               checked={enabled}
@@ -1369,15 +1367,9 @@ export function FarmRegistrationPage() {
                             />
                           </div>
                           {enabled ? (
-                            <div className="flex items-center justify-between rounded-lg bg-[#F4F5F2] px-2.5 py-1.5 text-[11px]">
-                              <span className="font-medium text-foreground">
-                                Optional: <strong>MQ2 ×1</strong> (Smoke / Gas Leak)
-                              </span>
-                              <Switch
-                                checked={mq2On}
-                                onCheckedChange={(v) => setSubNodeMq2Map((p) => ({ ...p, [z.index]: v }))}
-                              />
-                            </div>
+                            <p className="text-[11px] text-muted-foreground">
+                              Includes: Soil Moisture v0.2 · DHT11 · MQ135 · MQ2
+                            </p>
                           ) : null}
                         </div>
                       );

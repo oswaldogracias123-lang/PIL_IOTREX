@@ -21,7 +21,7 @@ Agricultural technology frequently fails Indian smallholder and mid-sized farmer
 
 IOTREX unifies **micro-scale in-field IoT (IOGREEN)** and **macro-scale satellite/GIS intelligence (IOTREX)** behind **one single URL (`http://localhost:5173/`)**:
 
-- **IOGREEN (Inside the Farm, Second-by-Second):** Monitors soil moisture, ambient temperature, humidity, air quality (ppm), irrigation water pH/TDS/turbidity, rain detection, and water pump relays using a **₹750 Main Node + modular ESP32-S3 Zone Sub-Nodes** bridged by a **Raspberry Pi Gateway**, paired with live camera pest/disease streams and the **Kisan Hub** market/profit console.
+- **IOGREEN (Inside the Farm, Second-by-Second):** Monitors soil moisture, ambient temperature, humidity, air quality (ppm), smoke/gas (MQ2), irrigation water pH/TDS/turbidity, rain detection, and water pump relays using a **₹750 Main Node + modular STM32 Zone Sub-Nodes** (no Raspberry Pi, no dedicated camera stream). Plant/pest imaging uses the **farmer's phone camera or laptop webcam directly**, paired with the **Kisan Hub** market/profit console.
 - **IOTREX (Above the Farm, Spatial & Agronomic):** Builds a **Digital Farm Twin** with one-tap AI boundary extraction (FTW India U-Net + SAM 2.1), zone subdivision, pixel-level vegetation/thermal/moisture heatmaps, ESA Sentinel-2 spectral indices, a 5-rule agronomic risk engine, Soil Health Card OCR, and crop/finance ledgers.
 
 ---
@@ -50,7 +50,7 @@ IOTREX unifies **micro-scale in-field IoT (IOGREEN)** and **macro-scale satellit
 | **Mapping** | **MapLibre GL (`6.21.0`)** | Open-source WebGL map engine—avoids Mapbox per-load commercial licensing fees while supporting high-DPI raster tiles, GeoJSON overlays, and 60 fps pan/zoom. | Keeps the platform financially sustainable for free/low-cost farmer tiers. |
 | **Client GIS** | **Turf.js (`7.5.1`)** | Runs computational geometry (`area`, `centroid`, `bbox`, `booleanPointInPolygon`) directly in the browser. | Instant acreage calculation and zone splitting without waiting for server round-trips. |
 | **Data Viz** | **Chart.js (`4.5.1`) & Recharts (`3.11.3`)** | Chart.js uses HTML5 Canvas for high-frequency live IoT telemetry streams (IOGREEN); Recharts uses composable SVG for agronomic/financial analytics (IOTREX). | Clear visual trends (soil drying curves, profit/loss bars) instead of raw spreadsheets. |
-| **State & Cache** | **TanStack Query (`5.66.0`) + React Context** | Automatic request deduplication, stale-while-revalidate caching, and retry logic in IOTREX; lightweight Contexts (`AuthContext`, `LanguageContext`, `CameraContext`, `AiScanContext`) in IOGREEN. | Smooth offline/intermittent-network behavior without UI flicker. |
+| **State & Cache** | **TanStack Query (`5.66.0`) + React Context** | Automatic request deduplication, stale-while-revalidate caching, and retry logic in IOTREX; lightweight Contexts (`AuthContext`, `LanguageContext`, `AiScanContext`) in IOGREEN. | Smooth offline/intermittent-network behavior without UI flicker. |
 | **Localization** | **EN / HI / MR** | Full tri-lingual support (**English, हिन्दी, मराठी**) across both IOGREEN (`LanguageContext.jsx`) and IOTREX (`i18next` + `react-i18next`). | Farmers use the entire system in their mother tongue. |
 
 ### 3.2 Backend, AI & Database Stack Decisions
@@ -170,13 +170,13 @@ Beyond CRUD endpoints (`farms.routes.ts`, `operations.routes.ts`, `corrections.r
 | Tier | Hardware & Sensors | Cost / Role | How It Directly Helps Farmers |
 | :--- | :--- | :--- | :--- |
 | **Main Node** | Rain Sensor (`Dry · Monitoring`), Water Pump relay (`Pump Standby`), optional Turbidity / TDS / pH probes | **₹750** central water & weather controller | Prevents costly pump dry-run burnout, halts irrigation automatically when rain starts, and checks water salinity/pH before fertigation. |
-| **Sub-Main Nodes (Zones 1–3+)** | ESP32-S3 + Capacitive Soil Moisture v0.2 + DHT11 (Temp/Humidity) + MQ135 (Air Quality ppm) | Per-zone micro-climate sensing | Different zones dry at different rates; farmers irrigate only the dry zone instead of wasting water and electricity on the whole farm. |
-| **Edge Gateway** | Raspberry Pi Gateway | Local Wi-Fi aggregation + camera streaming | Keeps local sensing and pump protection working even when village 4G internet drops. |
+| **Sub-Main Nodes (Zones 1–3+)** | **STM32** + Capacitive Soil Moisture sensor (v0.2) + **DHT11** (Temp/Humidity) + **MQ135** (Air Quality ppm) + **MQ2** (Smoke / Gas) | Per-zone micro-climate & safety sensing | Different zones dry at different rates; farmers irrigate only the dry zone instead of wasting water and electricity on the whole farm. |
+| **Camera Input** | Phone Camera or Laptop Webcam (direct capture — no Raspberry Pi, no dedicated camera stream) | On-device photo/video input for Crop Doctor & inspection | Zero extra camera hardware cost; farmers capture leaf or field photos directly from their own phone or laptop. |
 
 ### 6.2 IOGREEN Software Modules, Voice & Market Power
 
 - **Air (`/dashboard/air`) & Water (`/dashboard/water`):** Real-time **Server-Sent Events (`subscribeLiveTelemetry`)** + cached offline fallback (`isPreviousData`), hardware fault guards (`normalizePh`, `normalizeTds` rejecting disconnected sensor spikes), Chart.js time-series, and prioritized advisories from `agronomicAdvisor.js`.
-- **Plant Health (`/dashboard/plant`) & Pest Detection (`/dashboard/pest`):** Streams live canopy camera feeds (`https://iotrex.onrender.com/api/camera/stream` with `/api/camera/capture` fallback) and runs CV diagnostics (`PlantLiveDiagnostics.jsx`, `LiveCanopy.jsx`).
+- **Plant Health (`/dashboard/plant`) & Pest Detection (`/dashboard/pest`):** Captures images directly from the **phone camera or laptop webcam** (no Raspberry Pi or dedicated camera feed) and runs CV diagnostics.
 - **Kisan Hub (`/dashboard/kisan-hub`):** Gives farmers real market leverage with **16+ Indian APMC/MSP crop benchmarks** (Tomato, Chilli, Onion, Cotton, Soybean, Maize, Grapes, Potato, etc.), **Govt. MRP input prices** (Urea ₹242/45kg bag, DAP ₹1,350/50kg bag), and a **per-crop expense & net profit ledger**.
 - **Voice Assistant (`AskIotrexVoice.jsx`):** Tri-lingual (**EN / HI / MR**) voice & prompt assistant with 6 quick prompts per language (*Full farm health report*, *Should I water crops now?*, *Turn on grow light*, *Today's tomato & onion rates*, *Water pH & TDS check*, *Pest & spray guidance*) that computes a `0–100` Farm Score from live sensors and speaks the answer aloud.
 - **Offline-Lite (`OfflineLiteBanner.jsx`), Printable Reports (`reportGenerator.js`) & Free Alerts (`/ip-config`):** Graceful offline UI banner, printable diagnostic reports, and zero-cost push alerts via **Telegram (`@IOTrex_bot`)** and **ntfy.sh**.
@@ -213,7 +213,7 @@ Beyond CRUD endpoints (`farms.routes.ts`, `operations.routes.ts`, `corrections.r
 | **Open-Meteo API** | IOTREX Weather | `https://api.open-meteo.com/v1/forecast` | Keyless 24h hourly & 7-day daily weather + agronomic risk signals |
 | **OSM Nominatim** | IOTREX Search | `https://nominatim.openstreetmap.org/search` | Free village/district geocoding for map centering |
 | **Copernicus CDSE STAC** | AI Workers | `https://catalogue.dataspace.copernicus.eu/stac/search` | Official ESA Sentinel-2 L2A multispectral satellite scene search |
-| **IOTREX Camera Stream** | IOGREEN Plant/Pest | `https://iotrex.onrender.com/api/camera/stream` | Live ESP32/Pi MJPEG canopy camera feed (`/api/camera/capture` fallback) |
+| **Camera Capture** | Phone / Laptop Browser | Direct device camera / webcam (no Raspberry Pi or stream server) | Leaf disease, pest detection, and field inspection photo capture |
 | **Telegram & ntfy.sh** | IOGREEN Alerts | `https://t.me/IOTrex_bot`, `https://ntfy.sh/<topic>` | Free instant mobile push & bot alerts for farmers |
 
 ---
@@ -268,7 +268,7 @@ All protected routes require `Authorization: Bearer <supabase_jwt>` (`requireAut
 
 ### Scenario B: Preventing Monsoon Crop Loss & Pump Burnout
 1. **IOGREEN Main Node (₹750)** detects rain via its **Rain Sensor** and keeps the **Water Pump** on standby—saving electricity and preventing waterlogging.
-2. **Zone 1 ESP32-S3 Sub-Node** reports `72%` humidity and `25°C` while **Open-Meteo** forecasts `>= 82%` humidity for 14 hours.
+2. **Zone 1 STM32 Sub-Node** reports `72%` humidity and `25°C` while **Open-Meteo** forecasts `>= 82%` humidity for 14 hours.
 3. **IOTREX `evaluateFiveRuleRisk`** triggers `R1_WEATHER_STRESS` (fungal-favorable window) and sends a deduplicated alert via **Telegram (`@IOTrex_bot`)** / **ntfy.sh** in **मराठी** or **हिन्दी**.
 4. The farmer snaps a leaf photo; **Crop Doctor (`crop_doctor_cv.py`)** identifies *Tomato Early Blight*, highlights the exact leaf lesions with OpenCV bounding boxes, and recommends targeted bio-spray—saving the harvest before blight spreads.
 

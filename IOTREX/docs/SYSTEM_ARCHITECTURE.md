@@ -158,7 +158,7 @@ stateDiagram-v2
 ```mermaid
 flowchart LR
     subgraph FIELD["Field Sensors"]
-        HW["ESP32 / Pi Sensors & Relays"] --> IOGDB["Sensor Telemetry Store / RTDB"]
+        HW["STM32 Sub-Nodes & Main Node Relays"] --> IOGDB["Sensor Telemetry Store / RTDB"]
     end
 
     subgraph ADAPTER["Controlled Integration Service"]
