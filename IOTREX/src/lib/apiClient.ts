@@ -12,7 +12,7 @@ export interface ApiResponse<T> {
   };
 }
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1';
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1';
 const REQUEST_TIMEOUT_MS = 20_000;
 
 /** Never throws: network failures and non-JSON replies come back as { success: false }. */

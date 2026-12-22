@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CloudSun, FlaskConical, Stethoscope } from 'lucide-react';
+import { Bot, CloudSun, FlaskConical, Stethoscope } from 'lucide-react';
 import { AnimatedTabs, BlurText, PageReveal } from '@/components/ui/craft';
+import { AgentsPage } from '@/pages/AgentsPage';
 import { CropDoctorPage } from '@/pages/CropDoctorPage';
 import { SoilIntelligencePage } from '@/pages/SoilIntelligencePage';
 import { WeatherIntelligencePage } from '@/pages/WeatherIntelligencePage';
 
-type IntelligenceTab = 'doctor' | 'soil' | 'weather';
+type IntelligenceTab = 'agents' | 'doctor' | 'soil' | 'weather';
 
 export function FarmIntelligencePage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<IntelligenceTab>('doctor');
+  const [tab, setTab] = useState<IntelligenceTab>('agents');
 
   return (
     <PageReveal className="space-y-5">
@@ -27,6 +28,7 @@ export function FarmIntelligencePage() {
           activeTab={tab}
           onChange={setTab}
           tabs={[
+            { id: 'agents', label: t('pages.tabAgents'), icon: Bot },
             { id: 'doctor', label: t('pages.tabDoctor'), icon: Stethoscope },
             { id: 'soil', label: t('pages.tabSoil'), icon: FlaskConical },
             { id: 'weather', label: t('pages.tabWeather'), icon: CloudSun },
@@ -34,6 +36,7 @@ export function FarmIntelligencePage() {
         />
       </div>
 
+      {tab === 'agents' ? <AgentsPage /> : null}
       {tab === 'doctor' ? <CropDoctorPage /> : null}
       {tab === 'soil' ? <SoilIntelligencePage /> : null}
       {tab === 'weather' ? <WeatherIntelligencePage /> : null}

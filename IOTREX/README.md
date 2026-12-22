@@ -24,6 +24,16 @@ Copy `.env.example` to `.env` in `IOTREX/` and `IOTREX/server/` to connect Supab
 
 The AI workers need Python 3.11 and the model files in `ai-workers/weights/`, which are not in git.
 
+## AI Agents
+
+**Farm Intelligence → AI Agents** runs a farm check. IOTREX Core plans the work, the Weather, Crop Case, Water and Finance agents read the farm data through tools, and Core writes one report. Approving an action adds the watering or field task to the app. The tab also shows input, output and thinking tokens and latency for every agent.
+
+1. Create a key at https://aistudio.google.com/ and set `GEMINI_API_KEY` in `IOTREX/server/.env`. Never put it in a `VITE_` variable.
+2. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `IOTREX/server/.env`, and `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `IOTREX/.env`. The agents need a logged-in user.
+3. Restart with `npm run dev`.
+
+One check makes about 10 Gemini requests. `AGENT_RUNS_PER_DAY` limits checks for the whole server. The code is in `server/src/modules/agents/`; names, ID details, zone and farm names, and coordinates are never sent to Gemini.
+
 ## Test it
 
 ```bash

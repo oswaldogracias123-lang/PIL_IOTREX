@@ -3,6 +3,9 @@ import { z } from 'zod';
 
 const DEV_ORIGINS = 'http://localhost:5173,http://127.0.0.1:5173';
 
+/** An empty line such as GEMINI_MODEL= in .env means "use the default". */
+const blankAsUnset = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : value);
+
 const envSchema = z.object({
   PORT: z.coerce.number().default(4000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -17,6 +20,9 @@ const envSchema = z.object({
   // Older .env files used this name.
   AI_WORKER_URL: z.string().optional(),
   SENSOR_API_URL: z.string().optional().default(''),
+  GEMINI_API_KEY: z.string().trim().optional().default(''),
+  GEMINI_MODEL: z.preprocess(blankAsUnset, z.string().trim().default('gemini-3.5-flash-lite')),
+  AGENT_RUNS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(40)),
 });
 
 export const env = envSchema.parse(process.env);

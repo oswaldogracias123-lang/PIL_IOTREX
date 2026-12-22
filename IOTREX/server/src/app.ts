@@ -10,8 +10,10 @@ import { operationsRouter } from './modules/operations/operations.routes.js';
 import { sensorsRouter } from './modules/sensors/sensors.routes.js';
 import { intelligenceRouter } from './modules/intelligence/intelligence.routes.js';
 import { correctionsRouter } from './modules/corrections/corrections.routes.js';
+import { createAgentsRouter } from './modules/agents/agents.routes.js';
+import type { AgentModel } from './modules/agents/model.js';
 
-export function createApp() {
+export function createApp(agentModel?: AgentModel) {
   const app = express();
 
   app.use(attachRequestId);
@@ -37,6 +39,7 @@ export function createApp() {
   app.use('/api/v1', sensorsRouter);
   app.use('/api/v1', intelligenceRouter);
   app.use('/api/v1', correctionsRouter);
+  app.use('/api/v1', createAgentsRouter(agentModel));
 
   // 404 Handler
   app.use((req, res) => {

@@ -16,7 +16,10 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { BorderBeam, SpotlightCard } from '@/components/ui/craft';
+import { useFarmContext } from '@/context/FarmContext';
 import { AI_WORKER_URL } from '@/lib/aiWorker';
+import { CROP_SCAN_KEY, type SavedCropScan } from '@/lib/farmAgents';
+import { saveJson } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 
 interface BoundingBoxDetection {
@@ -91,6 +94,7 @@ const RISK_RULES = [
 ];
 
 export function CropDoctorPage() {
+  const { activeFarm } = useFarmContext();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const requestRef = useRef<AbortController | null>(null);
 
@@ -126,6 +130,18 @@ export function CropDoctorPage() {
       if (!resp.ok) throw new Error(`Plant AI answered ${resp.status}`);
       const data = (await resp.json()) as PlantAnalysisResult;
       setResult(data);
+      if (activeFarm && data.quality_passed && data.foliage_detected) {
+        const scan: SavedCropScan = {
+          farmId: activeFarm.id,
+          scannedAt: new Date().toISOString(),
+          cropName: data.crop_name,
+          condition: data.detected_condition,
+          isHealthy: data.is_healthy,
+          confidence: data.ai_confidence,
+          stressedAreaPct: data.stressed_area_pct,
+        };
+        saveJson(CROP_SCAN_KEY, scan);
+      }
     } catch {
       if (controller.signal.aborted) return;
       setError('Plant AI service is currently unavailable. Please try again in a moment.');

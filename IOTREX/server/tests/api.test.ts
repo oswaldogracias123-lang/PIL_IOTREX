@@ -23,6 +23,7 @@ describe('IOTREX API v1 — Full Platform Verification', () => {
       { method: 'get' as const, path: '/api/v1/farms/00000000-0000-0000-0000-000000000001/inspections' },
       { method: 'post' as const, path: '/api/v1/farms/00000000-0000-0000-0000-000000000001/risk-assessments/evaluate' },
       { method: 'get' as const, path: '/api/v1/farms/00000000-0000-0000-0000-000000000001/correction-requests' },
+      { method: 'post' as const, path: '/api/v1/agents/run' },
     ];
 
     for (const r of protectedRoutes) {

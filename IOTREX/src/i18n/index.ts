@@ -1,11 +1,13 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { agentsText } from './agents';
 
 export const LANG_STORAGE_KEY = 'iofarms_lang_v1';
 
 const resources = {
   en: {
     translation: {
+      agents: agentsText.en,
       brand: {
         product: 'IOTREX',
         subtitle: 'Agricultural Intelligence',
@@ -119,6 +121,7 @@ const resources = {
         tabDoctor: 'Crop Doctor & Risk',
         tabSoil: 'Soil Intelligence',
         tabWeather: 'Weather & Environment',
+        tabAgents: 'AI Agents',
         financeTitle: 'Finance',
         financeSubtitle: 'Track farm expenses, harvest yields, crop sales, and season profitability in one place.',
         tabExpenses: 'Expenses',
@@ -156,6 +159,7 @@ const resources = {
   },
   hi: {
     translation: {
+      agents: agentsText.hi,
       brand: {
         product: 'IOTREX',
         subtitle: 'कृषि बुद्धिमत्ता',
@@ -269,6 +273,7 @@ const resources = {
         tabDoctor: 'क्रॉप डॉक्टर व जोखिम',
         tabSoil: 'मिट्टी बुद्धिमत्ता',
         tabWeather: 'मौसम और पर्यावरण',
+        tabAgents: 'AI एजेंट',
         financeTitle: 'वित्त और हिसाब',
         financeSubtitle: 'खेत के खर्च, कटाई, फसल बिक्री और सीज़न लाभ एक ही जगह ट्रैक करें।',
         tabExpenses: 'खर्च',
@@ -306,6 +311,7 @@ const resources = {
   },
   mr: {
     translation: {
+      agents: agentsText.mr,
       brand: {
         product: 'IOTREX',
         subtitle: 'कृषी बुद्धिमत्ता',
@@ -419,6 +425,7 @@ const resources = {
         tabDoctor: 'क्रॉप डॉक्टर व जोखीम',
         tabSoil: 'माती बुद्धिमत्ता',
         tabWeather: 'हवामान व पर्यावरण',
+        tabAgents: 'AI एजंट',
         financeTitle: 'आर्थिक हिशोब',
         financeSubtitle: 'शेतातील खर्च, काढणी, पीक विक्री आणि हंगामाचा नफा एकाच ठिकाणी ट्रॅक करा.',
         tabExpenses: 'खर्च',
