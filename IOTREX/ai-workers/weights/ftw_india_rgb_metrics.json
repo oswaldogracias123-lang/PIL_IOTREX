@@ -1,0 +1,10 @@
+{
+  "best_epoch": 4,
+  "train_chips": 159,
+  "val_chips": 29,
+  "val_interior_iou": 0.6802,
+  "val_boundary_iou": 0.5326,
+  "device": "mps",
+  "encoder": "resnet34",
+  "dataset": "Fields of The World (FTW) India + Zoom-17 RGB"
+}

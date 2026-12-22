@@ -1,0 +1,214 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* IOTREX Botanical Editorial Agritech System (Emura / My Farm / AgroMind calibrated) */
+  --background: #f4f5f2;
+  --foreground: #141715;
+  --card: #ffffff;
+  --card-foreground: #141715;
+  --popover: #ffffff;
+  --popover-foreground: #141715;
+
+  /* Primary: Deep Botanical Forest Green & Cool Alabaster */
+  --primary: #14532d;
+  --primary-foreground: #fafaf7;
+  --secondary: #eff1ec;
+  --secondary-foreground: #141715;
+  --muted: #eff1ec;
+  --muted-foreground: #5f6560;
+  --accent: #e6f4ec;
+  --accent-foreground: #14532d;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  --border: #eaebe6;
+  --input: #eaebe6;
+  --ring: #15803d;
+  --radius: 1.25rem;
+
+  /* Sidebar Surface (Crisp floating white rail on #F4F5F2 alabaster) */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1c1917;
+  --sidebar-primary: #14532d;
+  --sidebar-primary-foreground: #fafaf7;
+  --sidebar-accent: #f4f5f2;
+  --sidebar-accent-foreground: #14532d;
+  --sidebar-border: #eaebe6;
+
+  /* Functional Area & Intelligence States */
+  --state-green: #16a34a;
+  --state-green-bg: #ecfdf5;
+  --state-yellow: #ca8a04;
+  --state-yellow-bg: #fefce8;
+  --state-orange: #ea580c;
+  --state-orange-bg: #fff7ed;
+  --state-red: #dc2626;
+  --state-red-bg: #fef2f2;
+  --state-grey: #71717a;
+  --state-grey-bg: #f4f4f5;
+  --state-blue: #2563eb;
+  --state-blue-bg: #eff6ff;
+
+  /* Typography */
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+html,
+body,
+#root {
+  max-width: 100vw;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.bg-editorial-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    margin: 0;
+    min-height: 100%;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Motion system (21st.dev / Magic UI / Aceternity-style) ---- */
+@keyframes aurora-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(6%, -8%, 0) scale(1.15); }
+  66% { transform: translate3d(-7%, 6%, 0) scale(0.95); }
+}
+@keyframes shimmer-sweep {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(260%) skewX(-18deg); }
+}
+@keyframes beam-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+  100% { box-shadow: 0 0 0 10px rgba(52, 211, 153, 0); }
+}
+@keyframes gradient-pan {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@keyframes orbit-dot {
+  0%, 100% { top: 8%; right: 8%; }
+  25% { top: 8%; right: calc(100% - 14px); }
+  50% { top: calc(100% - 14px); right: calc(100% - 14px); }
+  75% { top: calc(100% - 14px); right: 8%; }
+}
+.animate-aurora { animation: aurora-drift 14s ease-in-out infinite; }
+.animate-aurora-slow { animation: aurora-drift 22s ease-in-out infinite reverse; }
+.animate-float-soft { animation: float-soft 4s ease-in-out infinite; }
+.animate-pulse-ring { animation: pulse-ring 1.8s ease-out infinite; }
+.animate-orbit-dot { animation: orbit-dot 7s linear infinite; }
+.text-shimmer {
+  background: linear-gradient(90deg, #ecfdf5 0%, #6ee7b7 25%, #fde68a 50%, #6ee7b7 75%, #ecfdf5 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-pan 5s linear infinite;
+}
+.surface-bento {
+  background-color: #ffffff;
+  border: 1px solid #eaebe6;
+  border-radius: 1.5rem;
+  box-shadow: 0 2px 16px -6px rgba(20, 30, 22, 0.06);
+}
+.surface-forest {
+  background: linear-gradient(145deg, #1b5e36 0%, #14532d 52%, #0e3a20 100%);
+  color: #ffffff;
+}
+.surface-ai-pastel {
+  background: linear-gradient(135deg, #fff3eb 0%, #fbfcf9 46%, #eaf9f0 100%);
+  border: 1px solid #eaebe6;
+}
+.surface-hud-glass {
+  background: rgba(11, 41, 25, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-aurora, .animate-aurora-slow, .animate-float-soft, .animate-pulse-ring, .animate-orbit-dot, .text-shimmer { animation: none; }
+}

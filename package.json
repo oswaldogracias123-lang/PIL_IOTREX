@@ -1,0 +1,10 @@
+{
+  "name": "iotrex-platform",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "node scripts/dev-all.mjs",
+    "build": "npm --prefix IOTREX run build",
+    "test": "npm --prefix IOTREX run lint && npm --prefix IOTREX test && npm --prefix IOTREX/server run typecheck && npm --prefix IOTREX/server test"
+  }
+}
