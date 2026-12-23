@@ -11,6 +11,7 @@ __pycache__/
 dist/
 dist-ssr/
 code-esp/build/
+CODES/*/build/
 
 # Environment & Secrets (keep .env.example)
 .env
@@ -32,6 +33,9 @@ tools/serial_cmd_queue.txt
 
 # Model weights (large binaries > 50MB)
 *.pt
+# Crop Doctor needs these two (leaves 5 MB, pests 37 MB); without them most photos end in "not sure".
+!IOTREX/ai-workers/weights/plant.pt
+!IOTREX/ai-workers/weights/best.pt
 
 # OS & Editor files
 .DS_Store
@@ -40,3 +44,4 @@ tools/serial_cmd_queue.txt
 !.vscode/extensions.json
 *.swp
 *.swo
+CODES/esp32_main_node/secrets.h

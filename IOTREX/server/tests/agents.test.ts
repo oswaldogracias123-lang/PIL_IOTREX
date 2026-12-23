@@ -149,6 +149,37 @@ describe('farm check run', () => {
     expect(all('report')[0].report.failed_agents).toEqual(['finance']);
   });
 
+  it('lists the agents\' advice when Core cannot write the report', async () => {
+    const standard = fakeModel();
+    const { events, all } = await run({
+      name: 'fake',
+      generate: async (r) => {
+        if (lastTool(r) === 'submit_review') throw new ModelError('MODEL_UNAVAILABLE', 'busy');
+        return standard.generate(r);
+      },
+    });
+    expect(all('error')[0].code).toBe('MODEL_UNAVAILABLE');
+    expect(all('report')).toHaveLength(1);
+    expect(all('report')[0].report).toMatchObject({ partial: true, failed_agents: [], overall_risk: 'low' });
+    expect(all('report')[0].report.actions).toHaveLength(4);
+    // Nothing that was not compared by Core may be bookable.
+    expect(all('report')[0].report.actions.every((a) => a.kind === 'advice')).toBe(true);
+    expect(events.at(-1)!.type).toBe('finished');
+  });
+
+  it('names the agents that never ran when the quota runs out halfway', async () => {
+    const standard = fakeModel();
+    const { all } = await run({
+      name: 'fake',
+      generate: async (r) => {
+        if (nameOf(r) === 'Water Agent') throw new ModelError('QUOTA_EXCEEDED', 'used up');
+        return standard.generate(r);
+      },
+    });
+    expect(all('error')[0].code).toBe('QUOTA_EXCEEDED');
+    expect(all('report')[0].report).toMatchObject({ partial: true, failed_agents: ['water'] });
+  });
+
   it('stops with a clear error when the quota is used up', async () => {
     const { all } = await run({ name: 'fake', generate: async () => { throw new ModelError('QUOTA_EXCEEDED', 'used up'); } });
     expect(all('error')[0].code).toBe('QUOTA_EXCEEDED');
@@ -195,6 +226,16 @@ describe('tools and Gemini details', () => {
     expect(retryDelayMs(limit('{"retryDelay": "7s"}'), 0)).toBe(7500);
     expect(retryDelayMs(limit('GenerateRequestsPerDayPerProjectPerModel "retryDelay":"7s"'), 0)).toBeNull();
     expect(retryDelayMs(new ApiError({ status: 400, message: 'bad' }), 0)).toBeNull();
+  });
+
+  it('waits about half a minute in total while Gemini is overloaded', () => {
+    const busy = new ApiError({ status: 503, message: 'high demand' });
+    const waits = [0, 1, 2, 3].map((attempt) => retryDelayMs(busy, attempt)!);
+    const total = waits.reduce((a, b) => a + b, 0);
+    expect(total).toBeGreaterThanOrEqual(30_000);
+    expect(total).toBeLessThanOrEqual(34_000);
+    expect(retryDelayMs(busy, 4)).toBeNull();
+    expect(retryDelayMs(new ApiError({ status: 429, message: 'slow down' }), 2)).toBeNull();
   });
 
   it('drops personal details that are not part of the schema', () => {

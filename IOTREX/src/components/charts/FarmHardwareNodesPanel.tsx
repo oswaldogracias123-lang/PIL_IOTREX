@@ -6,6 +6,7 @@ import {
   Flame,
   Gauge,
   IdCard,
+  Info,
   Power,
   ShieldCheck,
   Thermometer,
@@ -63,6 +64,15 @@ function defaultHardwareForFarm(farm: FarmSummary): FarmHardwareConfig {
       mq2: true,
     })),
   };
+}
+
+/** Every reading in this panel is generated here. Remove the badge only for values that come from a real node. */
+function SimulatedBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200/80">
+      Simulated
+    </span>
+  );
 }
 
 export function FarmHardwareNodesPanel({
@@ -157,12 +167,22 @@ export function FarmHardwareNodesPanel({
 
   return (
     <div className="space-y-5">
+      {hw.mainNode.enabled || zoneMetrics.length > 0 ? (
+        <p className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            <strong>Simulated sensor data.</strong> No field sensors or pump are connected yet. These values only show how
+            the panel will look, so do not use them for farm decisions.
+          </span>
+        </p>
+      ) : null}
+
       {/* SECTION 1: INDIVIDUAL FARM WATER & FIELD CONTROL CARDS */}
       {hw.mainNode.enabled ? (
         <div className="space-y-3">
           <div>
             <h2 className="font-display text-base font-bold text-foreground">Farm Water &amp; Climate Controls</h2>
-            <p className="text-xs text-muted-foreground">Live farm-wide status and irrigation pump control</p>
+            <p className="text-xs text-muted-foreground">Example of farm-wide status and irrigation pump control</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
@@ -172,14 +192,12 @@ export function FarmHardwareNodesPanel({
                 <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 ring-1 ring-sky-200/70">
                   <CloudRain className="h-5 w-5" />
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Clear
-                </span>
+                <SimulatedBadge />
               </div>
               <div>
                 <p className="text-xs font-medium text-muted-foreground">Rain Status</p>
                 <p className="mt-1 font-display text-xl font-bold tracking-tight text-foreground">Dry</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">Monitoring rainfall</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">No rain sensor connected</p>
               </div>
             </SpotlightCard>
 
@@ -216,7 +234,7 @@ export function FarmHardwareNodesPanel({
                   {pumpActive ? 'Running' : 'Standby'}
                 </p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {pumpActive ? 'Irrigating active zones' : 'Ready for irrigation'}
+                  {pumpActive ? 'Simulated only, no water is flowing' : 'No pump connected'}
                 </p>
               </div>
             </SpotlightCard>
@@ -228,16 +246,14 @@ export function FarmHardwareNodesPanel({
                   <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200/70">
                     <Droplets className="h-5 w-5" />
                   </div>
-                  <span className="rounded-full bg-cyan-50 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-800">
-                    Clear
-                  </span>
+                  <SimulatedBadge />
                 </div>
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Water Clarity</p>
                   <p className="mt-1 font-display text-xl font-bold tracking-tight text-foreground tabular-nums">
                     {waterQualityTrend[waterQualityTrend.length - 1]?.clarity ?? 2.8} NTU
                   </p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">Safe for drip lines</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">No clarity sensor connected</p>
                 </div>
               </SpotlightCard>
             ) : null}
@@ -249,16 +265,14 @@ export function FarmHardwareNodesPanel({
                   <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/70">
                     <Gauge className="h-5 w-5" />
                   </div>
-                  <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800">
-                    Good
-                  </span>
+                  <SimulatedBadge />
                 </div>
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Water Purity</p>
                   <p className="mt-1 font-display text-xl font-bold tracking-tight text-foreground tabular-nums">
                     {waterQualityTrend[waterQualityTrend.length - 1]?.purity ?? 330} ppm
                   </p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">Dissolved minerals</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">No purity sensor connected</p>
                 </div>
               </SpotlightCard>
             ) : null}
@@ -270,16 +284,14 @@ export function FarmHardwareNodesPanel({
                   <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
                     <Activity className="h-5 w-5" />
                   </div>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                    Optimal
-                  </span>
+                  <SimulatedBadge />
                 </div>
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Water pH</p>
                   <p className="mt-1 font-display text-xl font-bold tracking-tight text-foreground tabular-nums">
                     {waterQualityTrend[waterQualityTrend.length - 1]?.ph ?? 6.8} pH
                   </p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">Balanced irrigation water</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">No pH sensor connected</p>
                 </div>
               </SpotlightCard>
             ) : null}
@@ -296,7 +308,7 @@ export function FarmHardwareNodesPanel({
                 Zone Field Conditions ({zoneMetrics.length} {zoneMetrics.length === 1 ? 'Zone' : 'Zones'})
               </h2>
               <p className="text-xs text-muted-foreground">
-                Live soil moisture, temperature, humidity, and air quality per zone
+                Example soil moisture, temperature, humidity, and air quality per zone
               </p>
             </div>
           </div>
@@ -312,9 +324,7 @@ export function FarmHardwareNodesPanel({
                     />
                     <h3 className="font-display text-base font-bold text-foreground">{z.zone}</h3>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Live
-                  </span>
+                  <SimulatedBadge />
                 </div>
 
                 {/* Soil Moisture Featured Bar */}
@@ -438,8 +448,8 @@ export function FarmHardwareNodesPanel({
           {/* Chart 1: Soil Moisture by Zone */}
           <SpotlightCard className="lg:col-span-6">
             <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Droplets className="h-4 w-4 text-sky-600" /> Soil Moisture by Zone (%)
+              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                <Droplets className="h-4 w-4 text-sky-600" /> Soil Moisture by Zone (%) <SimulatedBadge />
               </CardTitle>
               <CardDescription className="text-xs">
                 Root-zone moisture comparison across your registered zones
@@ -467,8 +477,8 @@ export function FarmHardwareNodesPanel({
           {/* Chart 2: Soil Moisture & Temperature Trend (24h) */}
           <SpotlightCard className="lg:col-span-6">
             <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Thermometer className="h-4 w-4 text-orange-600" /> Soil Moisture &amp; Temperature (24h)
+              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                <Thermometer className="h-4 w-4 text-orange-600" /> Soil Moisture &amp; Temperature (24h) <SimulatedBadge />
               </CardTitle>
               <CardDescription className="text-xs">
                 Daily field microclimate trend across active zones
@@ -490,9 +500,9 @@ export function FarmHardwareNodesPanel({
           {/* Chart 3: Air Quality (+ Smoke Safety ONLY if enabled) */}
           <SpotlightCard className={cn(hasWaterAddons ? 'lg:col-span-6' : 'lg:col-span-12')}>
             <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
+              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                 <Wind className="h-4 w-4 text-emerald-700" />
-                {anyGasEnabled ? 'Air Quality & Smoke Safety (ppm)' : 'Field Air Quality Trend (ppm)'}
+                {anyGasEnabled ? 'Air Quality & Smoke Safety (ppm)' : 'Field Air Quality Trend (ppm)'} <SimulatedBadge />
               </CardTitle>
               <CardDescription className="text-xs">
                 {anyGasEnabled
@@ -530,11 +540,11 @@ export function FarmHardwareNodesPanel({
           {hasWaterAddons ? (
             <SpotlightCard className="lg:col-span-6">
               <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Gauge className="h-4 w-4 text-indigo-600" /> Irrigation Water Quality
+                <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                  <Gauge className="h-4 w-4 text-indigo-600" /> Irrigation Water Quality <SimulatedBadge />
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Live trend for your enabled water quality monitors
+                  Example trend for your enabled water quality monitors
                 </CardDescription>
               </CardHeader>
               <CardContent>

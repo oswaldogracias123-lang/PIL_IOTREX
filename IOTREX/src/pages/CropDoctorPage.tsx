@@ -45,6 +45,10 @@ interface PlantAnalysisResult {
   quality_passed: boolean;
   sharpness_score: number;
   foliage_detected: boolean;
+  /** False when the photo shows no plant; there is no name or verdict then. */
+  plant_detected: boolean;
+  /** False when the AI models disagree or do not know the plant; no plant or disease is named then. */
+  certain: boolean;
   stressed_area_pct: number;
   detection_count: number;
   detections: BoundingBoxDetection[];
@@ -52,6 +56,7 @@ interface PlantAnalysisResult {
   detected_condition: string;
   is_healthy: boolean;
   ai_confidence: number;
+  pests_detected: string[];
   top_predictions: TopPrediction[];
   possibilities: Array<{
     title: string;
@@ -61,9 +66,6 @@ interface PlantAnalysisResult {
   }>;
   disclaimer: string;
 }
-
-/** Below this, the best match is little more than a guess. */
-const LOW_CONFIDENCE = 0.4;
 
 const RISK_RULES = [
   {
@@ -130,7 +132,7 @@ export function CropDoctorPage() {
       if (!resp.ok) throw new Error(`Plant AI answered ${resp.status}`);
       const data = (await resp.json()) as PlantAnalysisResult;
       setResult(data);
-      if (activeFarm && data.quality_passed && data.foliage_detected) {
+      if (activeFarm && data.quality_passed && data.certain && data.plant_detected && data.foliage_detected) {
         const scan: SavedCropScan = {
           farmId: activeFarm.id,
           scannedAt: new Date().toISOString(),
@@ -260,10 +262,10 @@ export function CropDoctorPage() {
                   2. Bounding Box Detection View
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Auto-detected plant &amp; stressed leaf bounding boxes only
+                  The plant or pest found by the AI
                 </CardDescription>
               </div>
-              {result ? (
+              {result?.plant_detected ? (
                 <Badge
                   variant="outline"
                   className={
@@ -321,7 +323,7 @@ export function CropDoctorPage() {
                         }}
                         className="pointer-events-none absolute rounded px-1.5 py-0.5 text-[10px] font-bold text-white shadow"
                       >
-                        {det.label} · {Math.round(det.confidence * 100)}%
+                        {det.label}{result.certain ? ` · ${Math.round(det.confidence * 100)}%` : ''}
                       </div>
                     );
                   })}
@@ -344,18 +346,30 @@ export function CropDoctorPage() {
         </SpotlightCard>
       </div>
 
+      {result && !result.plant_detected ? (
+        <div role="status" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold">No plant found in this photo</p>
+            <p className="text-xs leading-relaxed">
+              Take a new photo of one leaf in daylight. Hold the phone close, so the leaf fills most of the picture.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {/* BELOW BOTH PANELS: AUTO-DETECTED PLANT DETAILS, TOP AI PREDICTIONS & CROP RISK */}
-      {result ? (
+      {result?.plant_detected ? (
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-5"
         >
-          {(result.top_predictions[0]?.confidence ?? 0) < LOW_CONFIDENCE ? (
+          {!result.certain ? (
             <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              The AI is not sure about this photo, so do not treat the result as a diagnosis. Take a sharp, close photo
-              of one leaf in daylight and try again.
+              The AI is not sure about this photo, so it does not name a plant or disease. Take a sharp, close photo of
+              one leaf in daylight and try again.
             </div>
           ) : null}
           {/* Auto-Identified Plant Summary Strip */}
@@ -378,9 +392,9 @@ export function CropDoctorPage() {
             </Card>
             <Card className="rounded-xl border-border/80">
               <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">Affected Foliage Share</p>
+                <p className="text-xs text-muted-foreground">Affected Leaf Share (estimate)</p>
                 <p className="mt-1 font-display text-base font-bold tabular-nums text-foreground">
-                  {result.stressed_area_pct}%
+                  {result.certain && result.pests_detected.length === 0 ? `${result.stressed_area_pct}%` : '—'}
                 </p>
               </CardContent>
             </Card>

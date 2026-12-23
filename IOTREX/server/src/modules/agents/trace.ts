@@ -35,7 +35,11 @@ export interface ActionResult {
   safety_note: 'RAIN_EXPECTED' | 'ALREADY_SCHEDULED' | 'INCOMPLETE' | null;
 }
 
-export type FinalReport = Omit<Report, 'actions'> & { actions: ActionResult[]; failed_agents: AgentId[] };
+export type FinalReport = Omit<Report, 'actions'> & { actions: ActionResult[];
+  failed_agents: AgentId[];
+  /** True when Core could not finish, so the agents' advice is listed without being compared. */
+  partial: boolean;
+};
 
 export type RunEvent =
   | { type: 'started'; model: string }

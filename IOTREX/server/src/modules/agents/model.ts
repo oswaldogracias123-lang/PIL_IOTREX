@@ -56,7 +56,9 @@ export class ModelError extends Error {
 }
 
 const REQUEST_TIMEOUT_MS = 45_000;
-const MAX_RETRIES = 2;
+const MAX_RATE_LIMIT_RETRIES = 2;
+/** Overload usually passes within half a minute: 2, 4, 8 and 16 seconds of waiting. */
+const MAX_BUSY_RETRIES = 4;
 const MAX_WAIT_MS = 35_000;
 
 export function readUsage(meta: GenerateContentResponse['usageMetadata']): TokenUsage {
@@ -76,13 +78,16 @@ export function readUsage(meta: GenerateContentResponse['usageMetadata']): Token
 export function retryDelayMs(err: unknown, attempt: number): number | null {
   if (!(err instanceof ApiError)) return null;
   if (err.status === 429) {
+    if (attempt >= MAX_RATE_LIMIT_RETRIES) return null;
     // A used-up daily quota does not come back within this run.
     if (/PerDay/i.test(err.message)) return null;
     const asked = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(err.message);
     const wait = asked ? Math.ceil(Number(asked[1]) * 1000) + 500 : 5_000 * 2 ** attempt;
     return wait <= MAX_WAIT_MS ? wait : null;
   }
-  return [500, 502, 503, 504].includes(err.status) ? 1_500 * 2 ** attempt : null;
+  if (![500, 502, 503, 504].includes(err.status) || attempt >= MAX_BUSY_RETRIES) return null;
+  // The random part keeps agents that failed together from all retrying at the same moment.
+  return 2_000 * 2 ** attempt + Math.round(Math.random() * 1_000);
 }
 
 function toModelError(err: unknown): ModelError {
@@ -135,7 +140,7 @@ export function createGeminiModel(apiKey: string, name: string): AgentModel {
           });
         } catch (err) {
           signal.throwIfAborted();
-          const delay = attempt < MAX_RETRIES ? retryDelayMs(err, attempt) : null;
+          const delay = retryDelayMs(err, attempt);
           if (delay === null) {
             console.error('[IOTREX agents] Gemini request failed:', err instanceof Error ? err.message : err);
             throw toModelError(err);

@@ -29,9 +29,9 @@ flash: $(BIN)
 
 # Flash via USB-to-TTL (PA9/PA10, set BOOT0=1 before running)
 # Override port with: make flash-uart PORT=/dev/cu.usbserial-XXXX
-PORT ?= /dev/cu.usbserial-0001
+PORT ?= /dev/cu.usbmodem5B5E0651141
 flash-uart: $(BIN)
-	stm32flash -w $(BIN) -v -g 0x08000000 $(PORT)
+	stm32flash -b 57600 -w $(BIN) -v -g 0x08000000 $(PORT)
 
 # Flash via DFU (only if STM32 has a DFU bootloader)
 flash-dfu: $(BIN)

@@ -61,6 +61,8 @@ export interface FarmReport {
   actions: ReportAction[];
   missing_data: string[];
   failed_agents: AgentId[];
+  /** True when Core could not finish. Reports saved by older versions do not have it. */
+  partial?: boolean;
 }
 
 export type RunEvent =

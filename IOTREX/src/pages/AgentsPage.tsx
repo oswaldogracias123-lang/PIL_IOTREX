@@ -201,7 +201,7 @@ function CoreStatus({ run, running, tidy }: { run: FarmRun; running: boolean; ti
   const { t } = useTranslation();
   const agents = Object.values(run.agents);
   const stage = run.report
-    ? 'stageDone'
+    ? run.report.partial ? 'stagePartial' : 'stageDone'
     : run.error || !running
       ? 'stageStopped'
       : run.goal === null
@@ -281,8 +281,8 @@ function ReportCard({ run, approved, zones, tidy, onApprove }: {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2 text-lg">{tidy(report.headline)} <RiskBadge level={report.overall_risk} /></CardTitle>
-        <CardDescription>{tidy(report.summary)}</CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2 text-lg">{report.partial ? t('agents.partialTitle') : tidy(report.headline)} <RiskBadge level={report.overall_risk} /></CardTitle>
+        <CardDescription>{report.partial ? t('agents.partialNote') : tidy(report.summary)}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <ol className="space-y-3">

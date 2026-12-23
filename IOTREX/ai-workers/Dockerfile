@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY training ./training
-# *.pt files are not in git. Without them the service still runs, using SAM and the Hugging Face classifier only.
+# plant.pt and best.pt (Crop Doctor) are in git. The other *.pt files are optional; SAM is downloaded on first use.
 COPY weights ./weights
 
 EXPOSE 8000

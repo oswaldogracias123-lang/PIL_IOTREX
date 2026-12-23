@@ -15,7 +15,7 @@ import {
   type Report,
   type RunRequest,
 } from './schemas.js';
-import { RunTrace, type ActionResult, type RunEvent } from './trace.js';
+import { RunTrace, type ActionResult, type FinalReport, type RunEvent } from './trace.js';
 
 const strings = { type: 'array', items: { type: 'string' } };
 
@@ -147,6 +147,36 @@ function describeFindings(findings: Map<AgentId, Finding>, failed: Set<AgentId>)
   return [...done, ...missing].join('\n');
 }
 
+const RISK_ORDER = ['unknown', 'low', 'medium', 'high'] as const;
+
+/**
+ * What the farmer still gets when Core cannot write its report. Everything is advice only, because
+ * nobody has checked whether the agents contradict each other.
+ */
+export function partialReport(findings: Map<AgentId, Finding>, notChecked: AgentId[]): FinalReport {
+  const byRisk = [...findings].sort(([, a], [, b]) => RISK_ORDER.indexOf(b.risk_level) - RISK_ORDER.indexOf(a.risk_level));
+  return {
+    headline: 'Advice from each agent',
+    summary: 'IOTREX Core could not finish, so this advice has not been compared for conflicts.',
+    overall_risk: byRisk[0]?.[1].risk_level ?? 'unknown',
+    conflicts_resolved: [],
+    actions: byRisk.map(([, finding]) => ({
+      title: finding.recommendation,
+      reason: finding.summary,
+      priority: finding.risk_level === 'unknown' ? 'low' : finding.risk_level,
+      kind: 'advice',
+      zone: null,
+      date: null,
+      duration_minutes: null,
+      task_type: null,
+      safety_note: null,
+    })),
+    missing_data: [...new Set([...findings.values()].flatMap((f) => f.missing_data))].slice(0, 8),
+    failed_agents: notChecked,
+    partial: true,
+  };
+}
+
 /** Errors that would hit every agent the same way, so the run stops instead of carrying on. */
 const isFatal = (err: unknown) => err instanceof ModelError && ['QUOTA_EXCEEDED', 'KEY_REJECTED', 'MODEL_NOT_FOUND'].includes(err.code);
 
@@ -160,6 +190,7 @@ export async function runFarmCheck(
   const ctx: AgentContext = { farm: request.farm, language: request.language, model, trace, signal };
   const findings = new Map<AgentId, Finding>();
   const failed = new Set<AgentId>();
+  let planned: AgentId[] = [];
   const core = `You are IOTREX Core, the manager of a team of farm agents in India.\n${HOUSE_RULES}\n${languageRule(request.language)}`;
   const question = request.question || 'Do a full farm check. What should I do today and this week?';
 
@@ -197,6 +228,7 @@ The farmer asks: ${question}`,
       schema: planSchema,
     });
     const steps = plan.steps.filter((s, i) => plan.steps.findIndex((other) => other.agent === s.agent) === i);
+    planned = steps.map((s) => s.agent);
     emit({ type: 'plan', plan: { ...plan, steps } });
 
     // Water waits for the others because it depends on the weather finding.
@@ -240,7 +272,7 @@ Settle disagreements, for example dry soil against rain on the way. Every action
 
     emit({
       type: 'report',
-      report: { ...report, actions: applySafetyRules(report.actions, request.farm), failed_agents: [...failed] },
+      report: { ...report, actions: applySafetyRules(report.actions, request.farm), failed_agents: [...failed], partial: false },
     });
   } catch (err) {
     if (signal.aborted) {
@@ -250,6 +282,10 @@ Settle disagreements, for example dry soil against rain on the way. Every action
     } else {
       console.error('[IOTREX agents] Run failed:', err);
       emit({ type: 'error', code: 'INTERNAL_ERROR', message: 'The farm check stopped because of a server error.' });
+    }
+    // The report is always the last step, so reaching this point means none was sent.
+    if (findings.size > 0) {
+      emit({ type: 'report', report: partialReport(findings, planned.filter((id) => !findings.has(id))) });
     }
   }
   emit({ type: 'finished', totals: trace.totals() });

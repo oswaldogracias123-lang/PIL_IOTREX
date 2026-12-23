@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { BarChart3, Download, Droplets, PieChart as PieIcon, TrendingUp } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { DataFreshness } from '@/components/common/DataFreshness';
 import { useFarmContext } from '@/context/FarmContext';
 import { exportRowsToCsv, useOperations } from '@/context/OperationsContext';
 import {
@@ -104,7 +103,6 @@ export function FarmAnalyticsPage() {
         title="Farm Performance"
         description="Visual performance trends across season finances, expense categories, harvest yields, and irrigation water use."
         breadcrumbs={[{ label: 'IOTREX', to: '/dashboard' }, { label: 'Reports & History' }, { label: 'Farm Performance' }]}
-        badges={<DataFreshness source="Farm Records" status="updated" detail="Live from your entries" />}
         actions={
           <Button size="sm" variant="outline" className="rounded-full" onClick={handleExportSummaryCsv}>
             <Download className="mr-1.5 h-3.5 w-3.5" /> Export Report CSV
