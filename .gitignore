@@ -44,4 +44,4 @@ tools/serial_cmd_queue.txt
 !.vscode/extensions.json
 *.swp
 *.swo
-CODES/esp32_main_node/secrets.h
+!CODES/esp32_main_node/secrets.h
