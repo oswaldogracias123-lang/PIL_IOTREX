@@ -20,6 +20,7 @@ const envSchema = z.object({
   // Older .env files used this name.
   AI_WORKER_URL: z.string().optional(),
   SENSOR_API_URL: z.string().optional().default(''),
+  DATA_GOV_API_KEY: z.string().trim().optional().default(''),
   GEMINI_API_KEY: z.string().trim().optional().default(''),
   GEMINI_MODEL: z.preprocess(blankAsUnset, z.string().trim().default('gemini-3.5-flash-lite')),
   AGENT_RUNS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(40)),

@@ -29,8 +29,8 @@ export const AGENTS: Record<AgentId, AgentSpec> = {
   },
   finance: {
     name: 'Finance Agent',
-    role: 'You explain where the money stands and what likely actions would cost, using only recorded figures. Never invent a price or a market forecast.',
-    tools: [farmTools.finance, farmTools.costs],
+    role: 'You explain where the money stands and what likely actions would cost, using only recorded figures. For unsold harvest, compare with the reported mandi price and always give its date. Never invent a price or a market forecast.',
+    tools: [farmTools.finance, farmTools.mandi, farmTools.costs],
   },
 };
 
@@ -106,7 +106,7 @@ export async function runToolLoop<T>(options: LoopOptions<T>): Promise<T> {
         const tool = offered.find((t) => t.name === call.name);
         try {
           if (!tool) throw new Error(`There is no tool called ${call.name}.`);
-          response = { result: tool.run(farm, call.args) };
+          response = { result: await tool.run(farm, call.args) };
           trace.tool(actor, call.name, true);
         } catch (err) {
           response = { error: err instanceof Error ? err.message : 'Tool failed.' };

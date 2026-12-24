@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { IndianRupee, Plus, Trash2, TrendingUp, Wheat } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { MandiPricesCard } from '@/components/common/MandiPricesCard';
 import { MetricCard } from '@/components/common/MetricCard';
 import { ClassificationBadge } from '@/components/common/StatusBadge';
 import { EmptyState } from '@/components/common/States';
@@ -72,6 +73,18 @@ export function HarvestRevenuePage() {
   const totalRecordedExpenses = useMemo(
     () => expenses.filter((e) => e.farmId === activeFarm?.id).reduce((acc, e) => acc + e.amount, 0),
     [expenses, activeFarm?.id]
+  );
+
+  // Unsold harvest first, then what is growing now.
+  const mandiCrops = Array.from(
+    new Set(
+      [
+        ...farmHarvests.filter((h) => getRemainingHarvestKg(h.id) > 0).map((h) => h.cropName),
+        ...(activeFarm?.sections ?? []).map((s) => s.cropName),
+      ]
+        .map((name) => name.trim())
+        .filter((name) => name && name !== 'Unassigned')
+    )
   );
 
   const totalHarvestedKg = farmHarvests.reduce((acc, h) => acc + h.quantityKg, 0);
@@ -206,6 +219,8 @@ export function HarvestRevenuePage() {
           icon={Wheat}
         />
       </div>
+
+      {activeFarm ? <MandiPricesCard farm={activeFarm} crops={mandiCrops} /> : null}
 
       {/* Live Harvest & Stock Charts Row */}
       <div className="grid gap-5 lg:grid-cols-12">

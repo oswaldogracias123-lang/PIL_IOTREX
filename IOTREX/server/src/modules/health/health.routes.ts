@@ -14,6 +14,7 @@ healthRouter.get('/health', (req, res) => {
       supabase: isSupabaseConfigured ? 'configured' : 'unconfigured',
       redis: env.REDIS_URL ? 'configured' : 'unconfigured',
       ai_worker: isAiWorkerConfigured ? 'configured' : 'unconfigured',
+      mandi_prices: env.DATA_GOV_API_KEY ? 'configured' : 'unconfigured',
       farm_sensors: env.SENSOR_API_URL ? 'configured' : 'optional_unconfigured',
     },
   });

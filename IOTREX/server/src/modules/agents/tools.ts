@@ -1,8 +1,10 @@
 import { evaluateFiveRuleRisk, runCropDoctorReasoning } from '../intelligence/intelligence.routes.js';
+import { getMandiPrices, MarketError, median } from '../market/market.js';
 import type { ToolDeclaration } from './model.js';
 import type { FarmSnapshot } from './schemas.js';
 
 export interface FarmTool extends ToolDeclaration {
+  /** May return a promise. */
   run: (farm: FarmSnapshot, args: Record<string, unknown>) => unknown;
 }
 
@@ -29,6 +31,37 @@ function lastWatering(farm: FarmSnapshot, zone: string) {
   return farm.irrigations
     .filter((i) => i.zone === zone && i.status === 'completed' && i.date <= farm.today)
     .sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+
+const MAX_PRICED_CROPS = 4;
+
+/** Crops with unsold harvest come first, because that is what can be sold now. */
+function cropsToPrice(farm: FarmSnapshot): string[] {
+  const unsold = farm.harvests.filter((h) => h.unsold_kg > 0).map((h) => h.crop_name);
+  const names = [...unsold, ...farm.zones.map((z) => z.crop_name)].filter((name) => name.length >= 2);
+  return names.filter((name, i) => names.findIndex((n) => n.toLowerCase() === name.toLowerCase()) === i).slice(0, MAX_PRICED_CROPS);
+}
+
+/** State-wide figures only: naming nearby mandis would tell the AI where the farm is. */
+async function mandiSummary(crop: string, state: string, today: string) {
+  try {
+    const report = await getMandiPrices(crop, state);
+    if (!report) return { crop, available: false, note: 'No mandi in the state has reported this crop.' };
+    const latest = report.prices.filter((p) => p.date === report.latest_date);
+    const perKg = (quintal: number) => Math.round(quintal) / 100;
+    return {
+      crop,
+      date: report.latest_date,
+      age_days: Math.max(0, daysBetween(report.latest_date, today)),
+      mandis_reporting: new Set(latest.map((p) => p.market)).size,
+      usual_price_per_kg: perKg(median(latest.map((p) => p.usual_per_quintal))),
+      lowest_price_per_kg: perKg(Math.min(...latest.map((p) => p.min_per_quintal))),
+      highest_price_per_kg: perKg(Math.max(...latest.map((p) => p.max_per_quintal))),
+    };
+  } catch (err) {
+    if (!(err instanceof MarketError)) throw err;
+    return { crop, available: false, note: 'Mandi prices could not be loaded for this run.' };
+  }
 }
 
 const tool = (
@@ -149,6 +182,20 @@ export const farmTools = {
         average_sale_price_per_kg: soldKg > 0 ? Math.round((revenue / soldKg) * 100) / 100 : null,
         unsold_harvest: farm.harvests.filter((h) => h.unsold_kg > 0),
         note: farm.expenses.length + farm.sales.length === 0 ? 'The farmer has not recorded any money yet.' : undefined,
+      };
+    }
+  ),
+  mandi: tool(
+    'get_mandi_prices',
+    'Latest reported wholesale (mandi) prices in the farm\'s state for its unsold harvest and current crops, in INR per kg.',
+    async (farm) => {
+      const crops = cropsToPrice(farm);
+      if (crops.length === 0 || farm.region.trim().length < 2) return { available: false, note: 'No crop or state is recorded.' };
+      return {
+        state: farm.region,
+        source: 'AGMARKNET, data.gov.in',
+        note: 'Reported past prices, not a forecast. The farmer\'s own mandi, quality and charges change what they receive.',
+        prices: await Promise.all(crops.map((crop) => mandiSummary(crop, farm.region, farm.today))),
       };
     }
   ),

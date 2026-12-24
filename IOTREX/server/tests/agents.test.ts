@@ -14,7 +14,11 @@ vi.mock('../src/lib/supabase.js', async (original) => ({
     auth: { getUser: async () => ({ data: { user: { id: 'user-1', email: 'test@example.test' } }, error: null }) },
   }),
 }));
-vi.mock('../src/config/env.js', async (original) => ({ ...(await original<object>()), isSupabaseConfigured: true }));
+vi.mock('../src/config/env.js', async (original) => {
+  const real = await original<{ env: object }>();
+  // Without a key the mandi tool never goes online during tests.
+  return { ...real, env: { ...real.env, DATA_GOV_API_KEY: '' }, isSupabaseConfigured: true };
+});
 
 const farm: FarmSnapshot = {
   today: '2026-12-22',
