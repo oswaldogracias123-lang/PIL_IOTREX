@@ -12,6 +12,7 @@ import { intelligenceRouter } from './modules/intelligence/intelligence.routes.j
 import { correctionsRouter } from './modules/corrections/corrections.routes.js';
 import { marketRouter } from './modules/market/market.routes.js';
 import { createAgentsRouter } from './modules/agents/agents.routes.js';
+import { createAssistantRouter } from './modules/assistant/assistant.routes.js';
 import type { AgentModel } from './modules/agents/model.js';
 
 export function createApp(agentModel?: AgentModel) {
@@ -42,6 +43,7 @@ export function createApp(agentModel?: AgentModel) {
   app.use('/api/v1', correctionsRouter);
   app.use('/api/v1', marketRouter);
   app.use('/api/v1', createAgentsRouter(agentModel));
+  app.use('/api/v1', createAssistantRouter(agentModel));
 
   // 404 Handler
   app.use((req, res) => {

@@ -1,351 +1,372 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'motion/react';
-import { Mic, MicOff, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { Infinity as HandsFree, Loader2, Mic, Send, Sparkles, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import { useFarmContext } from '@/context/FarmContext';
+import { useOperations } from '@/context/OperationsContext';
+import {
+  askAssistant, listen, PAGE_PATHS, simpleCommand, speak,
+  type ChatMessage, type LangCode, type ListenProblem,
+} from '@/lib/assistant';
+import { buildFarmSnapshot, withZoneNames, zoneNamesOf } from '@/lib/farmAgents';
+import { newId } from '@/lib/storage';
+import { cn } from '@/lib/utils';
+import { fetchFarmWeather } from '@/services/weatherService';
 
-type LangCode = 'en' | 'hi' | 'mr';
+type Status = 'idle' | 'listening' | 'thinking' | 'speaking';
 
-interface BrowserSpeechRecognition {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
+const MAX_MESSAGES = 20;
 
 const QUICK_PROMPTS: Record<LangCode, string[]> = {
-  en: [
-    'Farm summary & zones',
-    'Open satellite map',
-    'Scan leaf with Crop Doctor',
-    'Check crops & stages',
-    'Open finance & expenses',
-    'Register a new farm',
-  ],
-  hi: [
-    'खेत की पूरी जानकारी बताएं',
-    'सैटेलाइट मैप खोलें',
-    'क्रॉप डॉक्टर से पत्ती जाँचें',
-    'फसल और चरण देखें',
-    'खर्च और कमाई खोलें',
-    'नया खेत पंजीकृत करें',
-  ],
-  mr: [
-    'शेताचा संपूर्ण अहवाल सांगा',
-    'सॅटेलाइट नकाशा उघडा',
-    'क्रॉप डॉक्टरने पान तपासा',
-    'पिके व टप्पे पहा',
-    'खर्च आणि उत्पन्न उघडा',
-    'नवीन शेत नोंदणी करा',
-  ],
+  en: ['Should I water today?', 'Will it rain this week?', 'How much profit so far?', "What is today's mandi price?", 'Open Crop Doctor'],
+  hi: ['क्या आज पानी देना चाहिए?', 'इस हफ़्ते बारिश होगी?', 'अब तक कितना मुनाफ़ा हुआ?', 'आज का मंडी भाव क्या है?', 'क्रॉप डॉक्टर खोलें'],
+  mr: ['आज पाणी द्यावे का?', 'या आठवड्यात पाऊस पडेल का?', 'आतापर्यंत किती नफा झाला?', 'आजचा बाजारभाव काय आहे?', 'क्रॉप डॉक्टर उघडा'],
 };
 
-function getSpeechLang(lang: LangCode): string {
-  if (lang === 'hi') return 'hi-IN';
-  if (lang === 'mr') return 'mr-IN';
-  return 'en-IN';
-}
+const TEXT = {
+  en: {
+    ask: 'Ask IOTREX', title: 'IOTREX Voice Assistant', ready: 'Ready to assist', placeholder: 'Ask or speak...',
+    intro: 'Tap the mic and ask about your farm: watering, weather, crops, money or mandi prices.',
+    privacy: 'Your question and farm figures go to Google Gemini. Farm and zone names stay on this device, so please do not say private details.',
+    idle: '', listening: 'Listening… speak now', thinking: 'Checking your farm…', speaking: 'Speaking… tap to stop',
+    mic: 'Start speaking', stop: 'Stop', mute: 'Turn voice off', unmute: 'Turn voice on', close: 'Close assistant', clear: 'Clear chat',
+    send: 'Send', handsFree: 'Hands-free: listen again after each answer', login: 'Log in',
+    needLogin: 'Log in to ask the AI assistant.', limit: 'The AI question limit for today is used up. Please try again tomorrow.', busy: 'The AI is very busy. Please wait a minute and ask again.',
+    notSetUp: 'The AI assistant is not set up on the server yet.', failed: 'I could not reach the AI just now. Please try again.',
+    opening: 'I could not reach the AI, but I am opening that page for you.',
+    unsupported: 'This browser cannot listen. Type your question, or use Chrome, Edge or Safari.',
+    blocked: 'The microphone is blocked. Allow it in your browser settings, or type your question.',
+    silent: 'I did not hear anything. Tap the mic and try again.',
+    offline: 'Speech recognition could not connect. Check your internet, or type your question.',
+    micFailed: 'The microphone did not start. Please try again.',
+  },
+  hi: {
+    ask: 'IOTREX से पूछें', title: 'IOTREX वॉइस सहायक', ready: 'मदद के लिए तैयार', placeholder: 'पूछें या बोलें...',
+    intro: 'माइक दबाएँ और अपने खेत के बारे में पूछें: सिंचाई, मौसम, फसल, पैसा या मंडी भाव।',
+    privacy: 'आपका सवाल और खेत के आँकड़े Google Gemini को जाते हैं। खेत और ज़ोन के नाम इसी डिवाइस पर रहते हैं, इसलिए निजी जानकारी न बोलें।',
+    idle: '', listening: 'सुन रहा हूँ… अब बोलें', thinking: 'आपका खेत देख रहा हूँ…', speaking: 'बोल रहा हूँ… रोकने के लिए दबाएँ',
+    mic: 'बोलना शुरू करें', stop: 'रोकें', mute: 'आवाज़ बंद करें', unmute: 'आवाज़ चालू करें', close: 'सहायक बंद करें', clear: 'बातचीत मिटाएँ',
+    send: 'भेजें', handsFree: 'हैंड्स-फ़्री: हर जवाब के बाद फिर सुनें', login: 'लॉगिन',
+    needLogin: 'AI सहायक से पूछने के लिए लॉगिन करें।', limit: 'आज के AI सवालों की सीमा पूरी हो गई है। कल फिर कोशिश करें।', busy: 'AI अभी बहुत व्यस्त है। एक मिनट रुककर फिर पूछें।',
+    notSetUp: 'सर्वर पर AI सहायक अभी सेट नहीं है।', failed: 'अभी AI से संपर्क नहीं हुआ। फिर कोशिश करें।',
+    opening: 'AI से संपर्क नहीं हुआ, पर मैं वह पेज खोल रहा हूँ।',
+    unsupported: 'यह ब्राउज़र सुन नहीं सकता। सवाल टाइप करें, या Chrome, Edge या Safari इस्तेमाल करें।',
+    blocked: 'माइक बंद है। ब्राउज़र सेटिंग में अनुमति दें, या सवाल टाइप करें।',
+    silent: 'कुछ सुनाई नहीं दिया। माइक दबाकर फिर बोलें।',
+    offline: 'आवाज़ पहचान सेवा से संपर्क नहीं हुआ। इंटरनेट जाँचें, या सवाल टाइप करें।',
+    micFailed: 'माइक शुरू नहीं हुआ। फिर कोशिश करें।',
+  },
+  mr: {
+    ask: 'IOTREX ला विचारा', title: 'IOTREX व्हॉइस सहाय्यक', ready: 'मदतीसाठी तयार', placeholder: 'विचारा किंवा बोला...',
+    intro: 'माइक दाबा आणि तुमच्या शेताबद्दल विचारा: सिंचन, हवामान, पीक, पैसे किंवा बाजारभाव.',
+    privacy: 'तुमचा प्रश्न आणि शेताचे आकडे Google Gemini ला जातात. शेत आणि झोनची नावे याच डिव्हाइसवर राहतात, म्हणून खाजगी माहिती बोलू नका.',
+    idle: '', listening: 'ऐकत आहे… आता बोला', thinking: 'तुमचे शेत तपासत आहे…', speaking: 'बोलत आहे… थांबवण्यासाठी दाबा',
+    mic: 'बोलायला सुरुवात करा', stop: 'थांबवा', mute: 'आवाज बंद करा', unmute: 'आवाज सुरू करा', close: 'सहाय्यक बंद करा', clear: 'संभाषण पुसा',
+    send: 'पाठवा', handsFree: 'हँड्स-फ्री: प्रत्येक उत्तरानंतर पुन्हा ऐका', login: 'लॉगिन',
+    needLogin: 'AI सहाय्यकाला विचारण्यासाठी लॉगिन करा.', limit: 'आजच्या AI प्रश्नांची मर्यादा संपली आहे. उद्या पुन्हा प्रयत्न करा.', busy: 'AI सध्या खूप व्यस्त आहे. एक मिनिट थांबून पुन्हा विचारा.',
+    notSetUp: 'सर्व्हरवर AI सहाय्यक अजून सेट केलेला नाही.', failed: 'आत्ता AI शी संपर्क झाला नाही. पुन्हा प्रयत्न करा.',
+    opening: 'AI शी संपर्क झाला नाही, पण मी ते पेज उघडत आहे.',
+    unsupported: 'हा ब्राउझर ऐकू शकत नाही. प्रश्न टाइप करा, किंवा Chrome, Edge किंवा Safari वापरा.',
+    blocked: 'माइक बंद आहे. ब्राउझर सेटिंगमध्ये परवानगी द्या, किंवा प्रश्न टाइप करा.',
+    silent: 'काही ऐकू आले नाही. माइक दाबून पुन्हा बोला.',
+    offline: 'आवाज ओळख सेवेशी संपर्क झाला नाही. इंटरनेट तपासा, किंवा प्रश्न टाइप करा.',
+    micFailed: 'माइक सुरू झाला नाही. पुन्हा प्रयत्न करा.',
+  },
+} as const;
 
-function speakText(text: string, lang: LangCode) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = getSpeechLang(lang);
-    utter.rate = 0.98;
-    window.speechSynthesis.speak(utter);
-  } catch {
-    // Ignore speech synthesis errors on unsupported browsers
-  }
-}
+const PROBLEM_TEXT: Record<ListenProblem, 'unsupported' | 'blocked' | 'silent' | 'offline' | 'micFailed'> = {
+  unsupported: 'unsupported', blocked: 'blocked', silent: 'silent', offline: 'offline', failed: 'micFailed',
+};
 
 export function AskIotrexVoice() {
   const { i18n } = useTranslation();
   const navigate = useNavigate();
-  const { farms, activeFarm, formatArea } = useFarmContext();
-
+  const { accessToken } = useAuth();
+  const { activeFarm, currency } = useFarmContext();
+  const records = useOperations();
   const lang: LangCode = i18n.language === 'hi' || i18n.language === 'mr' ? i18n.language : 'en';
+  const text = TEXT[lang];
 
   const [open, setOpen] = useState(false);
-  const [listening, setListening] = useState(false);
+  const [status, setStatus] = useState<Status>('idle');
   const [muted, setMuted] = useState(false);
+  const [handsFree, setHandsFree] = useState(false);
   const [inputText, setInputText] = useState('');
-  const [messages, setMessages] = useState<Array<{ id: string; role: 'user' | 'assistant'; text: string }>>([]);
-  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const [heard, setHeard] = useState('');
+  const [needLogin, setNeedLogin] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
-  useEffect(() => {
-    return () => {
-      recognitionRef.current?.stop();
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
+  /** Stops whatever is running now: the microphone, the request or the voice. */
+  const stopRef = useRef<() => void>(() => undefined);
+  const endRef = useRef<HTMLDivElement | null>(null);
+  // Callbacks from the microphone and voice arrive later, so they read the newest settings here.
+  const settings = useRef({ muted, handsFree, open });
+  settings.current = { muted, handsFree, open };
+
+  const stop = useCallback(() => {
+    stopRef.current();
+    stopRef.current = () => undefined;
+    setHeard('');
+    setStatus('idle');
   }, []);
 
-  const L = (en: string, hi: string, mr: string) => (lang === 'hi' ? hi : lang === 'mr' ? mr : en);
+  useEffect(() => () => stopRef.current(), []);
+  useEffect(() => {
+    // Chrome only fills the voice list after it has been asked once.
+    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+  }, []);
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise here, which React would take for a cleanup function.
+    void endRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [messages, status, heard]);
 
-  const handleQuery = (raw: string) => {
-    const query = raw.trim();
-    if (!query) return;
+  const say = (role: ChatMessage['role'], content: string) =>
+    setMessages((prev) => [...prev, { id: newId('msg'), role, text: content }].slice(-MAX_MESSAGES));
 
-    const q = query.toLowerCase();
-    let reply = '';
-
-    if (q.includes('map') || q.includes('satellite') || q.includes('मैप') || q.includes('नकाशा') || q.includes('सॅटेलाइट')) {
-      navigate('/farms');
-      reply = L(
-        'Opening My Farms satellite map where you can inspect your boundaries, zones, and vegetation/thermal heatmaps.',
-        'माई फ़ार्म्स सैटेलाइट मैप खोल रहे हैं, जहाँ आप खेत की सीमा, ज़ोन और हीटमैप देख सकते हैं।',
-        'माय फार्म्स सॅटेलाइट नकाशा उघडत आहे, जिथे तुम्ही शेताची सीमा, झोन आणि हीटमॅप पाहू शकता.'
-      );
-    } else if (q.includes('doctor') || q.includes('scan') || q.includes('leaf') || q.includes('disease') || q.includes('डॉक्टर') || q.includes('पत्ती') || q.includes('पान')) {
-      navigate('/intelligence');
-      reply = L(
-        'Opening Farm Intelligence & AI Crop Doctor. Upload a leaf photo to detect crop species, diseases, pests, or endangered flora.',
-        'फ़ार्म इंटेलिजेंस और AI क्रॉप डॉक्टर खोल रहे हैं। रोग या कीट पहचानने के लिए पत्ती की फ़ोटो अपलोड करें।',
-        'फार्म इंटेलिजन्स आणि AI क्रॉप डॉक्टर उघडत आहे. रोग किंवा कीड ओळखण्यासाठी पानाचा फोटो अपलोड करा.'
-      );
-    } else if (q.includes('crop') || q.includes('stage') || q.includes('फसल') || q.includes('पिक')) {
-      navigate('/crops');
-      reply = L(
-        'Opening Crop Management so you can track sowing dates, varieties, and growth stages across your zones.',
-        'फ़सल प्रबंधन खोल रहे हैं, जहाँ आप बुवाई, किस्म और विकास चरण देख सकते हैं।',
-        'पीक व्यवस्थापन उघडत आहे, जिथे तुम्ही पेरणी, वाण आणि वाढीचे टप्पे पाहू शकता.'
-      );
-    } else if (q.includes('finance') || q.includes('expense') || q.includes('money') || q.includes('profit') || q.includes('खर्च') || q.includes('कमाई') || q.includes('उत्पन्न')) {
-      navigate('/finance');
-      reply = L(
-        'Opening Finance & Expenses to review your seed, fertilizer, labor costs, harvests, and sales revenue.',
-        'खर्च और कमाई पेज खोल रहे हैं, जहाँ आप लागत, उपज और बिक्री देख सकते हैं।',
-        'खर्च आणि उत्पन्न पेज उघडत आहे, जिथे तुम्ही खर्च, कापणी आणि विक्री पाहू शकता.'
-      );
-    } else if (q.includes('register') || q.includes('new farm') || q.includes('पंजीकृत') || q.includes('नोंदणी') || q.includes('नया खेत')) {
-      navigate('/register-farm');
-      reply = L(
-        'Opening Farm Registration. Search your village and tap your plot on the satellite map for AI boundary detection.',
-        'नया खेत पंजीकरण खोल रहे हैं। अपना गाँव खोजें और सैटेलाइट मैप पर खेत चुनें।',
-        'नवीन शेत नोंदणी उघडत आहे. तुमचे गाव शोधा आणि सॅटेलाइट नकाशावर शेत निवडा.'
-      );
-    } else if (['sensor', 'pump', 'सेंसर', 'सेन्सर', 'पंप'].some((word) => q.includes(word))) {
-      navigate('/settings');
-      reply = L(
-        'Opening Settings, where you can connect your field sensors.',
-        'सेटिंग्स खोल रहे हैं, जहाँ आप खेत के सेंसर जोड़ सकते हैं।',
-        'सेटिंग्ज उघडत आहे, जिथे तुम्ही शेतातील सेन्सर जोडू शकता.'
-      );
-    } else {
-      if (!activeFarm) {
-        reply = L(
-          `You currently have ${farms.length} registered farms. Tap "Register Farm" or say "Register a new farm" to map your first plot from satellite imagery.`,
-          `अभी आपके पास ${farms.length} पंजीकृत खेत हैं। पहला खेत जोड़ने के लिए "नया खेत पंजीकृत करें" बोलें।`,
-          `सध्या तुमच्याकडे ${farms.length} नोंदणीकृत शेते आहेत. नवीन शेत जोडण्यासाठी "नवीन शेत नोंदणी करा" बोला.`
-        );
-      } else {
-        const zoneCount = activeFarm.sections.length;
-        const crops = activeFarm.sections.map((s) => s.cropName).filter(Boolean).join(', ');
-        reply = L(
-          `Active farm is ${activeFarm.name} (${formatArea(activeFarm.areaAcres)}), located in ${activeFarm.district || activeFarm.state || activeFarm.country}, with ${zoneCount} mapped zone${zoneCount === 1 ? '' : 's'}${crops ? ` growing ${crops}` : ''}. Say "Open satellite map" or "Scan leaf" anytime.`,
-          `सक्रिय खेत ${activeFarm.name} (${formatArea(activeFarm.areaAcres)}) है, जिसमें ${zoneCount} ज़ोन हैं${crops ? ` (${crops})` : ''}। आप "सैटेलाइट मैप खोलें" या "क्रॉप डॉक्टर" बोल सकते हैं।`,
-          `सक्रिय शेत ${activeFarm.name} (${formatArea(activeFarm.areaAcres)}) आहे, ज्यामध्ये ${zoneCount} झोन आहेत${crops ? ` (${crops})` : ''}. तुम्ही "सॅटेलाइट नकाशा उघडा" किंवा "क्रॉप डॉक्टर" बोलू शकता.`
-        );
-      }
-    }
-
-    setMessages((prev) => [
-      ...prev.slice(-8),
-      { id: `${Date.now()}-u`, role: 'user', text: query },
-      { id: `${Date.now()}-a`, role: 'assistant', text: reply },
-    ]);
-
-    if (!muted) {
-      speakText(reply, lang);
-    }
+  const close = () => {
+    stop();
+    setOpen(false);
   };
 
-  const toggleMic = () => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      setListening(false);
+  const startListening = () => {
+    stop();
+    setStatus('listening');
+    stopRef.current = listen(lang, {
+      partial: setHeard,
+      text: (spoken) => void ask(spoken, true),
+      problem: (problem) => {
+        stop();
+        say('assistant', text[PROBLEM_TEXT[problem]]);
+      },
+    });
+  };
+
+  const reply = (content: string, replyLang: LangCode, bySpeech: boolean) => {
+    say('assistant', content);
+    // Hands-free listens again only while the panel is open and the farmer is really talking.
+    const done = () => {
+      setStatus('idle');
+      if (bySpeech && settings.current.handsFree && settings.current.open) startListening();
+    };
+    if (settings.current.muted) {
+      done();
+      return;
+    }
+    setStatus('speaking');
+    stopRef.current = speak(content, replyLang, done);
+  };
+
+  const ask = async (raw: string, bySpeech: boolean) => {
+    const message = raw.trim().slice(0, 500);
+    if (!message) return;
+    stop();
+    setNeedLogin(false);
+    say('user', message);
+    setStatus('thinking');
+    const request = new AbortController();
+    stopRef.current = () => request.abort();
+
+    const zones = activeFarm ? zoneNamesOf(activeFarm) : {};
+    let farm = null;
+    if (activeFarm && activeFarm.sections.length > 0) {
+      const [lng, lat] = activeFarm.centroid;
+      const weather = await fetchFarmWeather(activeFarm.id, lat, lng).catch(() => null);
+      farm = buildFarmSnapshot(activeFarm, records, weather, currency);
+    }
+    if (request.signal.aborted) return;
+    const res = await askAssistant({ message, language: lang, history: messages, farm, zones }, accessToken, request.signal);
+    if (request.signal.aborted) return;
+
+    if (res.success && res.data) {
+      const { reply: answer, language, open_page: page } = res.data;
+      if (page && page in PAGE_PATHS) navigate(PAGE_PATHS[page]);
+      reply(withZoneNames(answer, zones), language, bySpeech);
       return;
     }
 
-    const win = window as unknown as {
-      SpeechRecognition?: new () => BrowserSpeechRecognition;
-      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-    };
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setMessages((prev) => [
-        ...prev.slice(-8),
-        {
-          id: `${Date.now()}-err`,
-          role: 'assistant',
-          text: L(
-            'Voice microphone is not supported in this browser. Type your question or tap a quick prompt below.',
-            'इस ब्राउज़र में माइक्रोफ़ोन समर्थित नहीं है। कृपया नीचे टाइप करें या त्वरित विकल्प चुनें।',
-            'या ब्राउझरमध्ये मायक्रोफोन उपलब्ध नाही. खाली टाइप करा किंवा झटपट पर्याय निवडा.'
-          ),
-        },
-      ]);
-      return;
-    }
-
-    const rec = new SpeechRec();
-    rec.lang = getSpeechLang(lang);
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    rec.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript || '';
-      if (transcript) handleQuery(transcript);
-    };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
-    recognitionRef.current = rec;
-    try {
-      rec.start();
-      setListening(true);
-    } catch {
-      // Thrown when the previous session is still closing.
-      setListening(false);
-    }
+    const code = res.error?.code ?? '';
+    const page = simpleCommand(message);
+    if (page) navigate(PAGE_PATHS[page]);
+    const loginProblem = code === 'UNAUTHORIZED' || code === 'INVALID_TOKEN';
+    setNeedLogin(loginProblem);
+    const problem = loginProblem
+      ? text.needLogin
+      : code === 'DAILY_LIMIT'
+        ? text.limit
+        : code === 'QUOTA_EXCEEDED'
+          ? text.busy
+          : code === 'ASSISTANT_NOT_CONFIGURED'
+            ? text.notSetUp
+            : page
+              ? text.opening
+              : text.failed;
+    // Never keep a hands-free conversation going on errors; it would repeat them forever.
+    reply(problem, lang, false);
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!inputText.trim()) return;
-    handleQuery(inputText);
+    void ask(inputText, false);
     setInputText('');
   };
 
+  const iconButton = 'rounded-full p-1.5 text-emerald-100 hover:bg-white/15';
+
   return (
     <>
-      {/* Floating Voice Trigger Button */}
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-label="Ask IOTREX Voice Assistant"
+        onClick={() => (open ? close() : setOpen(true))}
+        aria-label={text.title}
+        aria-expanded={open}
         className="fixed bottom-20 right-4 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-[#14532D] px-4 text-xs font-bold text-white shadow-[0_10px_28px_-6px_rgba(20,83,45,0.5)] transition-all hover:bg-[#166534] active:scale-95 md:bottom-6 md:right-6"
       >
         <Mic className="h-4 w-4 text-emerald-300" />
-        <span className="hidden sm:inline">{L('Ask IOTREX', 'IOTREX से पूछें', 'IOTREX ला विचारा')}</span>
+        <span className="hidden sm:inline">{text.ask}</span>
       </button>
 
-      {/* Voice Assistant Drawer */}
       <AnimatePresence>
         {open ? (
           <motion.div
+            role="dialog"
+            aria-label={text.title}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') close();
+            }}
             initial={{ opacity: 0, y: 16, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.2 }}
-            className="fixed bottom-36 right-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-3xl border border-[#EAEBE6] bg-white shadow-2xl md:bottom-20 md:right-6"
+            className="fixed bottom-36 right-4 z-50 flex max-h-[70dvh] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-3xl border border-[#EAEBE6] bg-white shadow-2xl md:bottom-20 md:right-6"
           >
-            {/* Header */}
             <div className="flex items-center justify-between bg-[#14532D] px-4 py-3 text-white">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-emerald-300" />
-                <div>
-                  <p className="text-xs font-bold">{L('IOTREX Voice Assistant', 'IOTREX वॉइस सहायक', 'IOTREX व्हॉइस सहाय्यक')}</p>
-                  <p className="text-[10px] text-emerald-200">
-                    {activeFarm ? activeFarm.name : L('Ready to assist', 'मदद के लिए तैयार', 'मदतीसाठी तयार')}
-                  </p>
+              <div className="flex min-w-0 items-center gap-2">
+                <Sparkles className="h-4 w-4 shrink-0 text-emerald-300" />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold">{text.title}</p>
+                  <p className="truncate text-[10px] text-emerald-200">{activeFarm ? activeFarm.name : text.ready}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setHandsFree((v) => !v)}
+                  aria-pressed={handsFree}
+                  aria-label={text.handsFree}
+                  title={text.handsFree}
+                  className={cn(iconButton, handsFree && 'bg-white/25 text-white')}
+                >
+                  <HandsFree className="h-4 w-4" />
+                </button>
+                {messages.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stop();
+                      setMessages([]);
+                      setNeedLogin(false);
+                    }}
+                    aria-label={text.clear}
+                    title={text.clear}
+                    className={iconButton}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => {
+                    if (!muted && status === 'speaking') stop();
                     setMuted((m) => !m);
-                    if (!muted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
                   }}
-                  aria-label="Toggle speech output"
-                  className="rounded-full p-1.5 text-emerald-100 hover:bg-white/15"
+                  aria-pressed={muted}
+                  aria-label={muted ? text.unmute : text.mute}
+                  title={muted ? text.unmute : text.mute}
+                  className={iconButton}
                 >
                   {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="Close voice assistant"
-                  className="rounded-full p-1.5 text-emerald-100 hover:bg-white/15"
-                >
+                <button type="button" onClick={close} aria-label={text.close} title={text.close} className={iconButton}>
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            {/* Messages */}
-            <div className="max-h-60 space-y-2.5 overflow-y-auto p-3.5 text-xs">
-              {messages.length === 0 ? (
-                <p className="rounded-2xl bg-[#F4F5F2] p-3 text-[#4b534d]">
-                  {L(
-                    'Tap the mic or choose a quick command below to inspect your farm, open maps, run Crop Doctor, or check finances.',
-                    'माइक दबाएँ या नीचे से कोई भी कमांड चुनें — मैप, क्रॉप डॉक्टर, फसल या खर्च देखने के लिए।',
-                    'माइक दाबा किंवा खालीलपैकी एक कमांड निवडा — नकाशा, क्रॉप डॉक्टर, पिके किंवा खर्च पाहण्यासाठी.'
+            <div className="min-h-24 flex-1 space-y-2.5 overflow-y-auto p-3.5 text-sm" aria-live="polite">
+              {messages.length === 0 ? <p className="rounded-2xl bg-[#F4F5F2] p-3 text-[#4b534d]">{text.intro}</p> : null}
+              {messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={cn(
+                    'whitespace-pre-line rounded-2xl px-3 py-2 leading-relaxed',
+                    m.role === 'user' ? 'ml-8 bg-[#14532D] text-white' : 'mr-6 border border-[#EAEBE6] bg-[#F7F8F5] text-[#141715]'
                   )}
+                >
+                  {m.text}
+                </div>
+              ))}
+              {heard ? <p className="ml-8 rounded-2xl bg-[#14532D]/70 px-3 py-2 italic text-white">{heard}</p> : null}
+              {needLogin ? (
+                <Link to="/login" onClick={close} className="inline-block font-semibold text-[#14532D] underline">{text.login}</Link>
+              ) : null}
+              {status !== 'idle' ? (
+                <p className="flex items-center gap-2 text-xs font-medium text-[#14532D]">
+                  {status === 'thinking' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : status === 'listening' ? <Mic className="h-3.5 w-3.5 animate-pulse text-red-600" /> : <Volume2 className="h-3.5 w-3.5" />}
+                  {text[status]}
                 </p>
-              ) : (
-                messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`rounded-2xl px-3 py-2 leading-relaxed ${
-                      m.role === 'user'
-                        ? 'ml-8 bg-[#14532D] text-white'
-                        : 'mr-6 border border-[#EAEBE6] bg-[#F7F8F5] text-[#141715]'
-                    }`}
-                  >
-                    {m.text}
-                  </div>
-                ))
-              )}
+              ) : null}
+              <div ref={endRef} />
             </div>
 
-            {/* Quick Prompts */}
-            <div className="flex flex-wrap gap-1.5 border-t border-[#EAEBE6] bg-[#FAFAF8] px-3 py-2">
+            <div className="flex gap-1.5 overflow-x-auto border-t border-[#EAEBE6] bg-[#FAFAF8] px-3 py-2">
               {QUICK_PROMPTS[lang].map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
-                  onClick={() => handleQuery(prompt)}
-                  className="rounded-full border border-[#DCE4DD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14532D] transition-colors hover:bg-[#EDF4EE]"
+                  disabled={status === 'thinking'}
+                  onClick={() => void ask(prompt, false)}
+                  className="shrink-0 rounded-full border border-[#DCE4DD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14532D] transition-colors hover:bg-[#EDF4EE] disabled:opacity-50"
                 >
                   {prompt}
                 </button>
               ))}
             </div>
 
-            {/* Input + Mic */}
             <form onSubmit={handleSubmit} className="flex items-center gap-1.5 border-t border-[#EAEBE6] p-2.5">
               <button
                 type="button"
-                onClick={toggleMic}
-                aria-label="Toggle microphone"
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
-                  listening ? 'animate-pulse bg-red-600 text-white' : 'bg-[#F4F5F2] text-[#14532D] hover:bg-[#E4EAE4]'
-                }`}
+                onClick={() => (status === 'idle' ? startListening() : stop())}
+                aria-label={status === 'idle' ? text.mic : text.stop}
+                title={status === 'idle' ? text.mic : text.stop}
+                className={cn(
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors',
+                  status === 'listening' ? 'animate-pulse bg-red-600 text-white' : status === 'idle' ? 'bg-[#14532D] text-white hover:bg-[#166534]' : 'bg-[#F4F5F2] text-[#14532D] hover:bg-[#E4EAE4]'
+                )}
               >
-                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                {status === 'idle' ? <Mic className="h-5 w-5" /> : <Square className="h-4 w-4" />}
               </button>
               <input
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder={L('Ask or speak...', 'पूछें या बोलें...', 'विचारा किंवा बोला...')}
-                className="h-9 flex-1 rounded-full border border-[#EAEBE6] bg-[#F4F5F2]/70 px-3 text-xs text-[#141715] outline-none focus:border-[#14532D] focus:bg-white"
+                maxLength={500}
+                aria-label={text.placeholder}
+                placeholder={text.placeholder}
+                className="h-10 min-w-0 flex-1 rounded-full border border-[#EAEBE6] bg-[#F4F5F2]/70 px-3 text-sm text-[#141715] outline-none focus:border-[#14532D] focus:bg-white"
               />
               <button
                 type="submit"
-                aria-label="Send query"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#14532D] text-white hover:bg-[#166534]"
+                disabled={!inputText.trim() || status === 'thinking'}
+                aria-label={text.send}
+                title={text.send}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#14532D] text-white hover:bg-[#166534] disabled:opacity-40"
               >
                 <Send className="h-3.5 w-3.5" />
               </button>
             </form>
+            <p className="px-3.5 pb-2.5 text-[10px] leading-snug text-muted-foreground">{text.privacy}</p>
           </motion.div>
         ) : null}
       </AnimatePresence>

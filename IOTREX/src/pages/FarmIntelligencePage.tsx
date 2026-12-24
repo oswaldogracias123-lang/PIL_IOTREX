@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { Bot, CloudSun, FlaskConical, Stethoscope } from 'lucide-react';
 import { AnimatedTabs, BlurText, PageReveal } from '@/components/ui/craft';
 import { AgentsPage } from '@/pages/AgentsPage';
@@ -7,11 +7,15 @@ import { CropDoctorPage } from '@/pages/CropDoctorPage';
 import { SoilIntelligencePage } from '@/pages/SoilIntelligencePage';
 import { WeatherIntelligencePage } from '@/pages/WeatherIntelligencePage';
 
-type IntelligenceTab = 'agents' | 'doctor' | 'soil' | 'weather';
+const TABS = ['agents', 'doctor', 'soil', 'weather'] as const;
+type IntelligenceTab = (typeof TABS)[number];
 
 export function FarmIntelligencePage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<IntelligenceTab>('agents');
+  // Kept in the address, so other pages and the voice assistant can open a tab directly.
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find((name) => name === params.get('tab')) ?? 'agents';
+  const setTab = (next: IntelligenceTab) => setParams({ tab: next }, { replace: true });
 
   return (
     <PageReveal className="space-y-5">

@@ -1,15 +1,19 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { Coins, Wheat } from 'lucide-react';
 import { AnimatedTabs, BlurText, PageReveal } from '@/components/ui/craft';
 import { ExpenseManagementPage } from '@/pages/ExpenseManagementPage';
 import { HarvestRevenuePage } from '@/pages/HarvestRevenuePage';
 
-type FinanceTab = 'expenses' | 'harvest';
+const TABS = ['expenses', 'harvest'] as const;
+type FinanceTab = (typeof TABS)[number];
 
 export function FinancePage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<FinanceTab>('expenses');
+  // Kept in the address, so other pages and the voice assistant can open a tab directly.
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find((name) => name === params.get('tab')) ?? 'expenses';
+  const setTab = (next: FinanceTab) => setParams({ tab: next }, { replace: true });
 
   return (
     <PageReveal className="space-y-5">

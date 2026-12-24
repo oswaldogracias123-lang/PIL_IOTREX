@@ -24,6 +24,7 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().trim().optional().default(''),
   GEMINI_MODEL: z.preprocess(blankAsUnset, z.string().trim().default('gemini-3.5-flash-lite')),
   AGENT_RUNS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(40)),
+  ASSISTANT_QUESTIONS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(100)),
 });
 
 export const env = envSchema.parse(process.env);
