@@ -30,6 +30,8 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['maplibre-gl'],
   },
+  // The map starts its worker as a module.
+  worker: { format: 'es' },
   build: {
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
@@ -37,9 +39,7 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('maplibre-gl')) return 'vendor-maplibre';
-          if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
           if (id.includes('framer-motion') || id.includes('/motion/')) return 'vendor-motion';
-          if (id.includes('@supabase/')) return 'vendor-supabase';
           if (id.includes('@turf/')) return 'vendor-turf';
           if (id.includes('@radix-ui/') || id.includes('lucide-react')) return 'vendor-ui';
           return undefined;
@@ -53,6 +53,8 @@ export default defineConfig({
     strictPort: true,
     host: true,
     proxy,
+    // The API saves new translations there while the app is open; that must not reload the page.
+    watch: { ignored: ['**/server/translations/**'] },
   },
   preview: {
     port: 5173,

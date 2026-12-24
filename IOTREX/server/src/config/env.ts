@@ -23,8 +23,11 @@ const envSchema = z.object({
   DATA_GOV_API_KEY: z.string().trim().optional().default(''),
   GEMINI_API_KEY: z.string().trim().optional().default(''),
   GEMINI_MODEL: z.preprocess(blankAsUnset, z.string().trim().default('gemini-3.5-flash-lite')),
+  GEMINI_TTS_MODEL: z.preprocess(blankAsUnset, z.string().trim().default('gemini-3.8-flash-lite-tts')),
   AGENT_RUNS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(40)),
   ASSISTANT_QUESTIONS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(100)),
+  VOICE_REQUESTS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(200)),
+  TRANSLATION_REQUESTS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(200)),
 });
 
 export const env = envSchema.parse(process.env);

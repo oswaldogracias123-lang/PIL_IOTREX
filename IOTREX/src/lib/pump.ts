@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabaseClient';
+import { getSupabase } from '@/lib/supabaseClient';
 
 export const PUMP_NODE = 'main-node-1';
 export const RUN_MINUTES = [5, 10, 20, 30] as const;
@@ -38,6 +38,7 @@ export function pumpState(reading: PumpReading | null, request: PumpRequest | nu
 export type PumpProblem = 'login' | 'not_owner' | 'not_set_up' | 'failed';
 
 export async function readPump(): Promise<PumpReading | null> {
+  const supabase = await getSupabase();
   if (!supabase) return null;
   const { data, error } = await supabase
     .from('iotrex_live_telemetry')
@@ -58,6 +59,8 @@ export async function readPump(): Promise<PumpReading | null> {
 }
 
 export async function switchPump(on: boolean, minutes: number): Promise<PumpRequest | PumpProblem> {
+  const supabase = await getSupabase().catch(() => undefined);
+  if (supabase === undefined) return 'failed';
   if (!supabase) return 'not_set_up';
   const sentAt = Date.now();
   const { data, error } = await supabase.rpc('iotrex_set_pump', { p_node: PUMP_NODE, p_on: on, p_minutes: minutes });

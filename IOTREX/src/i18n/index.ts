@@ -1,5 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { setPageLanguage } from '@/lib/autoTranslate';
+import { isLangCode, type LangCode } from '@/lib/languages';
 import { agentsText } from './agents';
 
 export const LANG_STORAGE_KEY = 'iofarms_lang_v1';
@@ -7,7 +9,7 @@ export const LANG_STORAGE_KEY = 'iofarms_lang_v1';
 const resources = {
   en: {
     translation: {
-      agents: agentsText.en,
+      agents: agentsText,
       brand: {
         product: 'IOTREX',
         subtitle: 'Agricultural Intelligence',
@@ -157,335 +159,53 @@ const resources = {
       },
     },
   },
-  hi: {
-    translation: {
-      agents: agentsText.hi,
-      brand: {
-        product: 'IOTREX',
-        subtitle: 'कृषि बुद्धिमत्ता',
-        tagline: 'खेत देखें। बदलाव समझें। समस्या पहचानें। किसान का मार्गदर्शन करें।',
-      },
-      navGroups: {
-        primary: 'आपका खेत',
-        'business-records': 'रिकॉर्ड और अलर्ट',
-      },
-      nav: {
-        dashboard: 'डैशबोर्ड',
-        farms: 'मेरे खेत',
-        intelligence: 'फार्म इंटेलिजेंस',
-        crops: 'फसल प्रबंधन',
-        finance: 'वित्त और हिसाब',
-        reports: 'रिपोर्ट और इतिहास',
-        notifications: 'अलर्ट और सूचनाएं',
-        settings: 'सेटिंग्स और प्रोफ़ाइल',
-        more: 'अधिक',
-      },
-      common: {
-        searchPlaceholder: 'खोजें…',
-        searchDialogTitle: 'किसी पेज पर जाएं',
-        searchDialogInput: 'मेरे खेत, क्रॉप डॉक्टर, मिट्टी, वित्त खोजें…',
-        noMatchingPages: 'कोई मिलता-जुलता पेज नहीं मिला।',
-        noFarmSelected: 'कोई खेत चयनित नहीं',
-        registerFarm: 'खेत पंजीकृत करें',
-        guidedSetup: 'खेत सेटअप गाइड',
-        switchAccount: 'खाता बदलें',
-        signOut: 'साइन आउट',
-        farmAccount: 'किसान खाता',
-        farmSensors: 'खेत के सेंसर',
-        connected: 'जुड़ा हुआ',
-        optional: 'वैकल्पिक',
-        sensorsConnectedMsg: 'जुड़े हुए सेंसर ज़ोन की रीडिंग प्रदान कर रहे हैं।',
-        sensorsNotConnectedMsg: 'अभी कोई खेत सेंसर जुड़ा नहीं है।',
-      },
-      dashboard: {
-        greeting: 'नमस्ते, {{name}}!',
-        welcomeTitle: 'नमस्ते, {{name}}! IOTREX में स्वागत है',
-        welcomeSubtitle:
-          'लाइव मौसम, थर्मल और फसल स्वास्थ्य मानचित्र, और दैनिक एआई सलाह पाने के लिए अपना पहला खेत पंजीकृत करें।',
-        registerFirstFarm: 'अपना पहला खेत पंजीकृत करें',
-        zonesNeedCheck: '{{count}} ज़ोन में खेत की जांच की ज़रूरत हो सकती है।',
-        operationsSmooth: 'आज आपके खेत का कामकाज सुचारू रूप से चल रहा है।',
-        completed: 'पूर्ण कार्य',
-        scheduled: 'निर्धारित',
-        openFarmMap: 'खेत का नक्शा खोलें',
-        highLow: 'अधिकतम / न्यूनतम',
-        wind: 'हवा',
-        humidity: 'नमी',
-        weatherUnavailable: 'मौसम उपलब्ध नहीं',
-        loading: 'लोड हो रहा है…',
-        zoneOverviewTitle: 'ज़ोन और खेत का सारांश',
-        zoneOverviewSubtitle: 'पंजीकृत ज़ोन की ताज़ा स्थिति',
-        mapLink: 'नक्शा',
-        activeZonesLabel: 'सक्रिय ज़ोन',
-        addZonesMsg: 'सारांश देखने के लिए ज़ोन जोड़ें',
-        healthy: 'स्वस्थ',
-        watch: 'निगरानी',
-        needsCheck: 'जांच ज़रूरी',
-        newZone: 'नया',
-        aiAssistantTitle: 'एआई खेत सहायक',
-        cropDoctorBadge: 'क्रॉप डॉक्टर',
-        aiPrompt: 'आज {{farm}} में मुझे क्या जांचना चाहिए?',
-        prioritiesHeading: 'आज की प्रमुख प्राथमिकताएं:',
-        inspectZonePriority: 'पत्ती या नमी के तनाव के लिए {{zone}} की जांच करें।',
-        allZonesSteady: 'सभी पंजीकृत ज़ोन अभी स्थिर और सामान्य हैं।',
-        upcomingIrrigation: '{{count}} निर्धारित सिंचाई कार्य आने वाले हैं।',
-        uploadLeafTip: 'फसल की समस्या तुरंत पहचानने के लिए कभी भी पत्ती की फोटो अपलोड करें।',
-        askCropDoctorCta: 'क्रॉप डॉक्टर से पूछें या पत्ती की फोटो जांचें…',
-        costRevenueTitle: 'खर्च और आय का रुझान',
-        costRevenueSubtitle: 'समय के साथ दर्ज आय बनाम खर्च की तुलना',
-        financeLedger: 'वित्त खाता',
-        revenue: 'आय',
-        expenses: 'खर्च',
-        noFinanceTitle: 'अभी कोई खर्च या बिक्री दर्ज नहीं है',
-        noFinanceSubtitle: 'खर्च और आय का ग्राफ़ देखने के लिए अपना पहला खर्च या फसल बिक्री दर्ज करें।',
-        recordEntry: 'एंट्री दर्ज करें',
-        totalLandArea: 'कुल भूमि क्षेत्र',
-        verifiedBoundary: 'सत्यापित सीमा',
-        activeZones: 'सक्रिय ज़ोन',
-        healthyCount: '{{count}} स्वस्थ',
-        fieldWork: 'खेत का काम',
-        activitiesLogged: 'दर्ज गतिविधियाँ',
-        seasonBalance: 'सीज़न शेष',
-        netProfitLoss: 'शुद्ध लाभ / हानि',
-        harvestYieldTitle: 'फसल उपज विश्लेषण (किग्रा)',
-        irrigationTrendTitle: 'सिंचाई पानी का रुझान (लीटर)',
-        harvestYieldSubtitle: 'तारीखों के अनुसार दर्ज फसल उपज',
-        irrigationTrendSubtitle: 'तारीखों के अनुसार पूर्ण सिंचाई मात्रा',
-        harvestYieldSeries: 'फसल उपज',
-        waterAppliedSeries: 'सिंचाई पानी',
-        noYieldTitle: 'अभी कोई कटाई या सिंचाई रिकॉर्ड नहीं',
-        noYieldSubtitle: 'वित्त में कटाई या रिपोर्ट में सिंचाई दर्ज करें।',
-        openReports: 'रिपोर्ट और लॉग खोलें',
-        cropAreaTitle: 'फसल क्षेत्र वितरण',
-        cropAreaSubtitle: 'पंजीकृत ज़ोन में फसल के अनुसार भूमि हिस्सा',
-        totalArea: 'कुल क्षेत्र',
-        noZonesAssigned: 'अभी कोई ज़ोन नहीं',
-        noZonesAssignedSub: 'पंजीकरण के बाद ज़ोन और फसल हिस्से यहाँ दिखेंगे।',
-        zoneHealthTasksTitle: 'ज़ोन स्वास्थ्य और कार्य',
-        zoneHealthTasksSub: 'आपके प्रमुख ज़ोन की स्थिति',
-        noZonesYet: 'अभी कोई ज़ोन पंजीकृत नहीं है।',
-        recentFieldWork: 'हाल का खेत कार्य',
-        noActivitiesYet: 'अभी कोई गतिविधि दर्ज नहीं है।',
-      },
-      pages: {
-        intelligenceTitle: 'फार्म इंटेलिजेंस',
-        intelligenceSubtitle: 'आपके खेत के लिए फसल स्वास्थ्य मार्गदर्शन, मिट्टी रिपोर्ट और स्थानीय मौसम।',
-        tabDoctor: 'क्रॉप डॉक्टर व जोखिम',
-        tabSoil: 'मिट्टी बुद्धिमत्ता',
-        tabWeather: 'मौसम और पर्यावरण',
-        tabAgents: 'AI एजेंट',
-        financeTitle: 'वित्त और हिसाब',
-        financeSubtitle: 'खेत के खर्च, कटाई, फसल बिक्री और सीज़न लाभ एक ही जगह ट्रैक करें।',
-        tabExpenses: 'खर्च',
-        tabHarvest: 'कटाई और आय',
-        reportsTitle: 'रिपोर्ट और इतिहास',
-        reportsSubtitle: 'खेत प्रदर्शन, इतिहास, खेत गतिविधियाँ और सिंचाई रिकॉर्ड देखें।',
-        tabPerformance: 'खेत प्रदर्शन',
-        tabHistory: 'खेत इतिहास',
-        tabActivities: 'खेत गतिविधियाँ',
-        tabIrrigation: 'सिंचाई लॉग',
-      },
-      settings: {
-        title: 'सेटिंग्स और प्रोफ़ाइल',
-        subtitle: 'भाषा, माप की इकाइयाँ, वैकल्पिक खेत सेंसर और डेटा बैकअप प्रबंधित करें।',
-        regionalTitle: 'क्षेत्रीय और माप प्राथमिकताएं',
-        regionalSubtitle: 'अपनी पसंदीदा भाषा, क्षेत्र इकाई, तापमान इकाई और मुद्रा चुनें।',
-        languageLabel: 'इंटरफ़ेस भाषा',
-        languageHelp: 'अपनी पसंदीदा भाषा चुनें',
-        areaLabel: 'क्षेत्रफल इकाई',
-        areaHelp: 'खेत और ज़ोन कार्ड पर लागू',
-        tempLabel: 'तापमान इकाई',
-        tempHelp: 'मौसम और जलवायु रीडिंग के लिए',
-        currencyLabel: 'मुद्रा',
-        currencyHelp: 'खर्च और फसल बिक्री रिकॉर्ड के लिए',
-        sensorsTitle: 'जुड़े हुए खेत सेंसर और डेटा बैकअप',
-        sensorsSubtitle: 'वैकल्पिक सेंसर ज़ोन की जानकारी बेहतर बनाते हैं। IOTREX बिना सेंसर भी सामान्य रूप से काम करता है।',
-        optionalSensors: 'वैकल्पिक खेत सेंसर',
-        sensorsOnMsg: 'जुड़ा हुआ: जहाँ सेंसर लगे हैं वहाँ लाइव रीडिंग चालू है।',
-        sensorsOffMsg: 'नहीं जुड़ा: सैटेलाइट इमेज, मौसम, मिट्टी रिपोर्ट और खेत रिकॉर्ड का उपयोग हो रहा है।',
-        exportTitle: 'अपना खेत डेटा एक्सपोर्ट करें',
-        exportHelp: 'अपने पंजीकृत खेत की सीमा, ज़ोन और सेटिंग्स का निजी JSON बैकअप डाउनलोड करें।',
-        exportBtn: 'खेत बैकअप डाउनलोड करें (JSON)',
-      },
-    },
-  },
-  mr: {
-    translation: {
-      agents: agentsText.mr,
-      brand: {
-        product: 'IOTREX',
-        subtitle: 'कृषी बुद्धिमत्ता',
-        tagline: 'शेत पहा. बदल समजून घ्या. समस्या ओळखा. शेतकऱ्याला मार्गदर्शन करा.',
-      },
-      navGroups: {
-        primary: 'तुमचे शेत',
-        'business-records': 'नोंदी आणि सूचना',
-      },
-      nav: {
-        dashboard: 'डॅशबोर्ड',
-        farms: 'माझी शेते',
-        intelligence: 'शेत बुद्धिमत्ता',
-        crops: 'पीक व्यवस्थापन',
-        finance: 'आर्थिक हिशोब',
-        reports: 'अहवाल आणि इतिहास',
-        notifications: 'अलर्ट आणि सूचना',
-        settings: 'सेटिंग्ज आणि प्रोफाइल',
-        more: 'अधिक',
-      },
-      common: {
-        searchPlaceholder: 'शोधा…',
-        searchDialogTitle: 'पेजवर जा',
-        searchDialogInput: 'माझी शेते, क्रॉप डॉक्टर, माती, आर्थिक हिशोब शोधा…',
-        noMatchingPages: 'जुळणारे पेज सापडले नाही.',
-        noFarmSelected: 'कोणतेही शेत निवडलेले नाही',
-        registerFarm: 'शेत नोंदवा',
-        guidedSetup: 'शेत सेटअप मार्गदर्शक',
-        switchAccount: 'खाते बदला',
-        signOut: 'साइन आउट',
-        farmAccount: 'शेतकरी खाते',
-        farmSensors: 'शेतातील सेन्सर',
-        connected: 'जोडलेले',
-        optional: 'पर्यायी',
-        sensorsConnectedMsg: 'जोडलेले सेन्सर झोनची माहिती देत आहेत.',
-        sensorsNotConnectedMsg: 'सध्या कोणताही शेत सेन्सर जोडलेला नाही.',
-      },
-      dashboard: {
-        greeting: 'नमस्कार, {{name}}!',
-        welcomeTitle: 'नमस्कार, {{name}}! IOTREX मध्ये स्वागत आहे',
-        welcomeSubtitle:
-          'थेट हवामान, थर्मल व पीक आरोग्य नकाशे आणि दररोजचे AI मार्गदर्शन मिळवण्यासाठी तुमचे पहिले शेत नोंदवा.',
-        registerFirstFarm: 'तुमचे पहिले शेत नोंदवा',
-        zonesNeedCheck: '{{count}} झोनमध्ये शेताची तपासणी आवश्यक असू शकते.',
-        operationsSmooth: 'आज तुमच्या शेतातील कामे सुरळीत सुरू आहेत.',
-        completed: 'पूर्ण कामे',
-        scheduled: 'नियोजित',
-        openFarmMap: 'शेताचा नकाशा उघडा',
-        highLow: 'कमाल / किमान',
-        wind: 'वारा',
-        humidity: 'आर्द्रता',
-        weatherUnavailable: 'हवामान उपलब्ध नाही',
-        loading: 'लोड होत आहे…',
-        zoneOverviewTitle: 'झोन आणि शेताचा आढावा',
-        zoneOverviewSubtitle: 'नोंदणीकृत झोनची थेट स्थिती',
-        mapLink: 'नकाशा',
-        activeZonesLabel: 'सक्रिय झोन',
-        addZonesMsg: 'आढावा पाहण्यासाठी झोन जोडा',
-        healthy: 'निरोगी',
-        watch: 'लक्ष ठेवा',
-        needsCheck: 'तपासणी आवश्यक',
-        newZone: 'नवीन',
-        aiAssistantTitle: 'AI शेत सहाय्यक',
-        cropDoctorBadge: 'क्रॉप डॉक्टर',
-        aiPrompt: 'आज {{farm}} मध्ये मी काय तपासावे?',
-        prioritiesHeading: 'आजची मुख्य प्राधान्ये:',
-        inspectZonePriority: 'पाने किंवा ओलाव्याच्या ताणासाठी {{zone}} तपासा.',
-        allZonesSteady: 'सर्व नोंदणीकृत झोन सध्या स्थिर आणि उत्तम आहेत.',
-        upcomingIrrigation: '{{count}} नियोजित सिंचन फेऱ्या आगामी आहेत.',
-        uploadLeafTip: 'पिकावरील रोग त्वरित ओळखण्यासाठी कधीही पानाचा फोटो अपलोड करा.',
-        askCropDoctorCta: 'क्रॉप डॉक्टरला विचारा किंवा पानाचा फोटो तपासा…',
-        costRevenueTitle: 'खर्च आणि उत्पन्न कल',
-        costRevenueSubtitle: 'वेळेनुसार नोंदवलेले उत्पन्न विरुद्ध खर्च तुलना',
-        financeLedger: 'आर्थिक नोंदवही',
-        revenue: 'उत्पन्न',
-        expenses: 'खर्च',
-        noFinanceTitle: 'अद्याप कोणताही खर्च किंवा विक्री नोंदवलेली नाही',
-        noFinanceSubtitle: 'खर्च आणि उत्पन्नाचा आलेख पाहण्यासाठी तुमचा पहिला खर्च किंवा पीक विक्री नोंदवा.',
-        recordEntry: 'नोंद करा',
-        totalLandArea: 'एकूण जमीन क्षेत्र',
-        verifiedBoundary: 'प्रमाणित सीमा',
-        activeZones: 'सक्रिय झोन',
-        healthyCount: '{{count}} निरोगी',
-        fieldWork: 'शेतातील कामे',
-        activitiesLogged: 'नोंदवलेल्या कृती',
-        seasonBalance: 'हंगाम शिल्लक',
-        netProfitLoss: 'निव्वळ नफा / तोटा',
-        harvestYieldTitle: 'पीक उत्पादन विश्लेषण (किलो)',
-        irrigationTrendTitle: 'सिंचन पाणी कल (लिटर)',
-        harvestYieldSubtitle: 'तारखेनुसार नोंदवलेले पीक उत्पादन',
-        irrigationTrendSubtitle: 'तारखेनुसार पूर्ण झालेले सिंचन प्रमाण',
-        harvestYieldSeries: 'पीक उत्पादन',
-        waterAppliedSeries: 'सिंचन पाणी',
-        noYieldTitle: 'अद्याप कोणतीही काढणी किंवा सिंचन नोंद नाही',
-        noYieldSubtitle: 'आर्थिक हिशोबात काढणी किंवा अहवालात सिंचन नोंदवा.',
-        openReports: 'अहवाल आणि नोंदी उघडा',
-        cropAreaTitle: 'पीक क्षेत्र वितरण',
-        cropAreaSubtitle: 'नोंदणीकृत झोनमध्ये पिकानुसार जमिनीचा वाटा',
-        totalArea: 'एकूण क्षेत्र',
-        noZonesAssigned: 'अद्याप झोन नाहीत',
-        noZonesAssignedSub: 'नोंदणीनंतर झोन आणि पिकाचा वाटा येथे दिसेल.',
-        zoneHealthTasksTitle: 'झोन आरोग्य आणि कामे',
-        zoneHealthTasksSub: 'तुमच्या प्रमुख झोनची स्थिती',
-        noZonesYet: 'अद्याप कोणताही झोन नोंदवलेला नाही.',
-        recentFieldWork: 'अलीकडील शेतातील कामे',
-        noActivitiesYet: 'अद्याप कोणतीही कृती नोंदवलेली नाही.',
-      },
-      pages: {
-        intelligenceTitle: 'शेत बुद्धिमत्ता',
-        intelligenceSubtitle: 'तुमच्या शेतासाठी पीक आरोग्य मार्गदर्शन, माती अहवाल आणि स्थानिक हवामान.',
-        tabDoctor: 'क्रॉप डॉक्टर व जोखीम',
-        tabSoil: 'माती बुद्धिमत्ता',
-        tabWeather: 'हवामान व पर्यावरण',
-        tabAgents: 'AI एजंट',
-        financeTitle: 'आर्थिक हिशोब',
-        financeSubtitle: 'शेतातील खर्च, काढणी, पीक विक्री आणि हंगामाचा नफा एकाच ठिकाणी ट्रॅक करा.',
-        tabExpenses: 'खर्च',
-        tabHarvest: 'काढणी व उत्पन्न',
-        reportsTitle: 'अहवाल आणि इतिहास',
-        reportsSubtitle: 'शेताची कामगिरी, इतिहास, शेतातील कामे आणि सिंचन नोंदी पहा.',
-        tabPerformance: 'शेत कामगिरी',
-        tabHistory: 'शेत इतिहास',
-        tabActivities: 'शेतातील कामे',
-        tabIrrigation: 'सिंचन नोंदी',
-      },
-      settings: {
-        title: 'सेटिंग्ज आणि प्रोफाइल',
-        subtitle: 'भाषा, मोजमाप एकके, पर्यायी शेत सेन्सर आणि डेटा बॅकअप व्यवस्थापित करा.',
-        regionalTitle: 'प्रादेशिक आणि मोजमाप प्राधान्ये',
-        regionalSubtitle: 'तुमची पसंतीची भाषा, क्षेत्रफळ एकक, तापमान एकक आणि चलन निवडा.',
-        languageLabel: 'भाषा निवडा',
-        languageHelp: 'तुमची पसंतीची भाषा निवडा (English / हिन्दी / मराठी)',
-        areaLabel: 'क्षेत्रफळ एकक',
-        areaHelp: 'शेत आणि झोन कार्डवर लागू',
-        tempLabel: 'तापमान एकक',
-        tempHelp: 'हवामान व तापमान नोंदींसाठी',
-        currencyLabel: 'चलन',
-        currencyHelp: 'खर्च आणि पीक विक्री नोंदींसाठी',
-        sensorsTitle: 'जोडलेले शेत सेन्सर आणि डेटा बॅकअप',
-        sensorsSubtitle: 'पर्यायी सेन्सर झोनची माहिती समृद्ध करतात. IOTREX सेन्सरशिवायही सुरळीत चालते.',
-        optionalSensors: 'पर्यायी शेत सेन्सर',
-        sensorsOnMsg: 'जोडलेले: जिथे सेन्सर बसवले आहेत तिथे थेट रीडिंग सुरू आहे.',
-        sensorsOffMsg: 'जोडलेले नाही: सॅटेलाइट इमेज, हवामान, माती अहवाल आणि नोंदी वापरल्या जात आहेत.',
-        exportTitle: 'तुमचा शेत डेटा एक्सपोर्ट करा',
-        exportHelp: 'तुमच्या नोंदणीकृत शेताची सीमा, झोन आणि सेटिंग्जचा खाजगी JSON बॅकअप डाउनलोड करा.',
-        exportBtn: 'शेत बॅकअप डाउनलोड करा (JSON)',
-      },
-    },
-  },
 };
 
-function getSavedLanguage(): string {
+function getSavedLanguage(): LangCode {
   try {
     const saved = localStorage.getItem(LANG_STORAGE_KEY);
-    if (saved === 'en' || saved === 'hi' || saved === 'mr') return saved;
+    if (isLangCode(saved)) return saved;
   } catch {
     // ignore
   }
   return 'en';
 }
 
-i18n.use(initReactI18next).init({
+/** Every other language has no file: its texts stay English here and autoTranslate.ts translates them. */
+const WRITTEN: Partial<Record<string, () => Promise<{ default: object }>>> = {
+  hi: () => import('./hi'),
+  mr: () => import('./mr'),
+};
+
+/** Settled when the texts of the saved language are there, so the page does not start in English first. */
+export const i18nReady = i18n.use(initReactI18next).use({
+  type: 'backend' as const,
+  init: () => undefined,
+  read: (language: string, _namespace: string, done: (error: unknown, texts: object | null) => void) => {
+    const load = WRITTEN[language];
+    if (!load) return done(null, {});
+    return void load().then((file) => done(null, file.default), (error: unknown) => done(error, null));
+  },
+}).init({
   resources,
+  // English is in `resources`, the others come from the loader above.
+  partialBundledLanguages: true,
+  react: { useSuspense: false },
   lng: getSavedLanguage(),
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
 });
 
 i18n.on('languageChanged', (lng) => {
+  void setPageLanguage(lng);
   try {
     localStorage.setItem(LANG_STORAGE_KEY, lng);
   } catch {
     // ignore
   }
 });
+
+// The saved language is set before the listener above exists.
+void setPageLanguage(getSavedLanguage());
 
 export default i18n;

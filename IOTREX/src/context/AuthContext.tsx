@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { isSupabaseFrontendConfigured, supabase } from '@/lib/supabaseClient';
+import { getSupabase, isSupabaseFrontendConfigured } from '@/lib/supabaseClient';
 
 interface AuthContextValue {
   user: User | null;
@@ -21,41 +21,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState<boolean>(isSupabaseFrontendConfigured);
 
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
-
     let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
-    }).catch((err: unknown) => {
-      console.error('Could not restore the session', err);
-    }).finally(() => {
-      if (mounted) setLoading(false);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      setUser(nextSession?.user ?? null);
-      setLoading(false);
-    });
+    let unsubscribe = () => undefined as void;
+    void (async () => {
+      try {
+        const supabase = await getSupabase();
+        if (!mounted || !supabase) return;
+        const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+          setSession(nextSession);
+          setUser(nextSession?.user ?? null);
+          setLoading(false);
+        });
+        unsubscribe = () => listener.subscription.unsubscribe();
+        const { data } = await supabase.auth.getSession();
+        if (!mounted) return;
+        setSession(data.session);
+        setUser(data.session?.user ?? null);
+      } catch (err) {
+        console.error('Could not restore the session', err);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
 
     return () => {
       mounted = false;
-      listener.subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 
   const signIn = async (email: string, password: string) => {
+    const supabase = await getSupabase().catch(() => undefined);
+    if (supabase === undefined) return { error: 'The login service could not be reached. Check your internet and try again.' };
     if (!supabase) return { error: 'Supabase Auth is not configured in .env.' };
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error: error ? error.message : null };
   };
 
   const signUp = async (email: string, password: string, fullName?: string) => {
+    const supabase = await getSupabase().catch(() => undefined);
+    if (supabase === undefined) return { error: 'The login service could not be reached. Check your internet and try again.' };
     if (!supabase) return { error: 'Supabase Auth is not configured in .env.' };
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -67,8 +72,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
+    const supabase = await getSupabase();
+    await supabase?.auth.signOut();
   };
 
   return (

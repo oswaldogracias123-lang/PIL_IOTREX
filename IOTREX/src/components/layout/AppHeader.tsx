@@ -27,6 +27,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -36,6 +38,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { isLangCode, LANG_CODES, languageInfo, languageLabel, type LangCode } from '@/lib/languages';
 import { ALL_NAV_ITEMS } from '@/config/navigation';
 import { useFarmContext } from '@/context/FarmContext';
 import { useAuth } from '@/context/AuthContext';
@@ -85,13 +88,7 @@ export function AppHeader({ onOpenMobileMenu }: AppHeaderProps) {
     );
   });
 
-  const langOrder = ['en', 'hi', 'mr'] as const;
-  const langShortLabel: Record<string, string> = { en: 'EN', hi: 'हि', mr: 'म' };
-  const toggleLanguage = () => {
-    const idx = langOrder.indexOf((i18n.language as 'en' | 'hi' | 'mr') || 'en');
-    const next = langOrder[(idx + 1) % langOrder.length];
-    void i18n.changeLanguage(next);
-  };
+  const language: LangCode = isLangCode(i18n.language) ? i18n.language : 'en';
 
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 bg-[#F4F5F2]/85 px-3 backdrop-blur-xl sm:px-5 lg:px-6 xl:px-7">
@@ -174,17 +171,27 @@ export function AppHeader({ onOpenMobileMenu }: AppHeaderProps) {
           <Search className="h-4 w-4" />
         </Button>
 
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={toggleLanguage}
-          aria-label="Toggle language"
-          title="Switch language (English / हिन्दी / मराठी)"
-          className="h-8 gap-1 rounded-full px-2.5 text-xs font-semibold text-muted-foreground hover:bg-[#F4F5F2] hover:text-foreground"
-        >
-          <Globe className="h-3.5 w-3.5" />
-          <span>{langShortLabel[i18n.language] ?? 'EN'}</span>
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Choose language"
+              title="Choose language"
+              className="h-8 gap-1 rounded-full px-2.5 text-xs font-semibold text-muted-foreground hover:bg-[#F4F5F2] hover:text-foreground"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span translate="no" className="max-w-20 truncate">{languageInfo(language).native}</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="max-h-[70dvh] w-56 overflow-y-auto">
+            <DropdownMenuRadioGroup value={language} onValueChange={(code) => void i18n.changeLanguage(code)}>
+              {LANG_CODES.map((code) => (
+                <DropdownMenuRadioItem key={code} value={code} translate="no">{languageLabel(code)}</DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         <Button
           variant="ghost"

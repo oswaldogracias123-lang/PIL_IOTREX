@@ -3,13 +3,8 @@ import { BarChart3, Download, Droplets, PieChart as PieIcon, TrendingUp } from '
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useFarmContext } from '@/context/FarmContext';
 import { exportRowsToCsv, useOperations } from '@/context/OperationsContext';
-import {
-  BOTANICAL_PALETTE,
-  BotanicalDonutChart,
-  DualWaveAreaChart,
-  PeakSplineAreaChart,
-  SliderProgressBar,
-} from '@/components/charts/FarmCharts';
+import { BotanicalDonutChart, DualWaveAreaChart, PeakSplineAreaChart } from '@/components/charts/FarmCharts';
+import { BOTANICAL_PALETTE, SliderProgressBar } from '@/components/charts/Gauges';
 import { Button } from '@/components/ui/button';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AuroraBackground, CountUpNumber, GlowingMetricCard, SpotlightCard } from '@/components/ui/craft';

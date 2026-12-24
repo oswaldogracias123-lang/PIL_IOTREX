@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LANG_CODES, languageForAi, type LangCode } from '../../lib/languages.js';
 import { HOUSE_RULES, runToolLoop } from '../agents/agents.js';
 import type { AgentModel, ToolDeclaration } from '../agents/model.js';
 import { farmSnapshotSchema, type FarmSnapshot } from '../agents/schemas.js';
@@ -21,8 +22,7 @@ export const PAGES = {
   settings: 'language, units and sensors',
 } as const;
 const PAGE_NAMES = Object.keys(PAGES) as [keyof typeof PAGES, ...Array<keyof typeof PAGES>];
-const LANGUAGES = { en: 'English', hi: 'Hindi', mr: 'Marathi' } as const;
-const language = z.enum(['en', 'hi', 'mr']);
+const language = z.enum(LANG_CODES);
 
 export const askSchema = z.object({
   message: z.string().trim().min(1).max(500),
@@ -39,7 +39,7 @@ const answerSchema = z.object({
 });
 export interface AssistantAnswer {
   reply: string;
-  language: keyof typeof LANGUAGES;
+  language: LangCode;
   open_page: keyof typeof PAGES | null;
 }
 
@@ -50,7 +50,7 @@ const ANSWER: ToolDeclaration = {
     type: 'object',
     properties: {
       reply: { type: 'string', description: 'What you say. It is read aloud.' },
-      language: { type: 'string', enum: Object.keys(LANGUAGES), description: 'Language of the reply' },
+      language: { type: 'string', enum: LANG_CODES, description: 'Language of the reply' },
       open_page: { type: 'string', enum: PAGE_NAMES, description: 'Only when the farmer asked for a page or accepted your offer to open one' },
     },
     required: ['reply', 'language'],
@@ -83,7 +83,7 @@ export async function askAssistant(request: AskRequest, model: AgentModel, signa
   const answer = await runToolLoop({
     actor: 'core',
     phase: 'voice',
-    system: `${SYSTEM}\nThe app is set to ${LANGUAGES[request.language]}. Answer in that language, unless the farmer clearly uses another one of English, Hindi or Marathi.`,
+    system: `${SYSTEM}\nThe app is set to ${languageForAi(request.language)}. Answer in that language and script, unless the farmer clearly uses another of the languages you can choose.`,
     prompt: `${about}\n${earlier ? `Conversation so far:\n${earlier}\n` : ''}The farmer says: ${message}`,
     tools: farm ? Object.values(farmTools) : [],
     submit: ANSWER,

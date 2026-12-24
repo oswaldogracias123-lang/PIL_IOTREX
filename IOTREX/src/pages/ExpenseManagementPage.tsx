@@ -16,7 +16,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { BOTANICAL_PALETTE, BotanicalDonutChart, PeakSplineAreaChart } from '@/components/charts/FarmCharts';
+import { BotanicalDonutChart, PeakSplineAreaChart } from '@/components/charts/FarmCharts';
+import { BOTANICAL_PALETTE } from '@/components/charts/Gauges';
 import { SpotlightCard } from '@/components/ui/craft';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {

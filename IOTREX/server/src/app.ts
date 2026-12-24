@@ -13,9 +13,12 @@ import { correctionsRouter } from './modules/corrections/corrections.routes.js';
 import { marketRouter } from './modules/market/market.routes.js';
 import { createAgentsRouter } from './modules/agents/agents.routes.js';
 import { createAssistantRouter } from './modules/assistant/assistant.routes.js';
+import { createSpeechRouter } from './modules/speech/speech.routes.js';
+import type { SpeechEngine } from './modules/speech/speech.js';
+import { createTranslateRouter } from './modules/translate/translate.routes.js';
 import type { AgentModel } from './modules/agents/model.js';
 
-export function createApp(agentModel?: AgentModel) {
+export function createApp(agentModel?: AgentModel, speech?: SpeechEngine, translationsFolder?: string) {
   const app = express();
 
   app.use(attachRequestId);
@@ -44,6 +47,8 @@ export function createApp(agentModel?: AgentModel) {
   app.use('/api/v1', marketRouter);
   app.use('/api/v1', createAgentsRouter(agentModel));
   app.use('/api/v1', createAssistantRouter(agentModel));
+  app.use('/api/v1', createSpeechRouter(speech));
+  app.use('/api/v1', createTranslateRouter(agentModel, translationsFolder, agentModel ? 0 : undefined));
 
   // 404 Handler
   app.use((req, res) => {

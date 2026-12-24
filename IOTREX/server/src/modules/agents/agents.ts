@@ -1,5 +1,6 @@
 import type { Content, Part } from '@google/genai';
 import type { ZodType, ZodTypeDef } from 'zod';
+import { languageForAi, type LangCode } from '../../lib/languages.js';
 import { ModelError, type AgentModel, type ToolDeclaration } from './model.js';
 import { findingSchema, type AgentId, type FarmSnapshot, type Finding } from './schemas.js';
 import { farmTools, type FarmTool } from './tools.js';
@@ -33,9 +34,6 @@ export const AGENTS: Record<AgentId, AgentSpec> = {
     tools: [farmTools.finance, farmTools.mandi, farmTools.costs],
   },
 };
-
-const LANGUAGE_NAMES = { en: 'English', hi: 'Hindi', mr: 'Marathi' } as const;
-export type Language = keyof typeof LANGUAGE_NAMES;
 
 export const HOUSE_RULES = `Rules:
 - Use only facts returned by your tools or given to you. If something is missing, list it as missing; never guess a number.
@@ -122,14 +120,14 @@ export async function runToolLoop<T>(options: LoopOptions<T>): Promise<T> {
 
 export interface AgentContext {
   farm: FarmSnapshot;
-  language: Language;
+  language: LangCode;
   model: AgentModel;
   trace: RunTrace;
   signal: AbortSignal;
 }
 
-export function languageRule(language: Language): string {
-  return `- Write all text values in ${LANGUAGE_NAMES[language]}. Keep Z1-style references and enum values as they are.`;
+export function languageRule(language: LangCode): string {
+  return `- Write all text values in ${languageForAi(language)}. Keep Z1-style references and enum values as they are.`;
 }
 
 export function runAgent(id: AgentId, task: string, colleagues: string, phase: string, ctx: AgentContext): Promise<Finding> {

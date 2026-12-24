@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LANG_CODES } from '../../lib/languages.js';
 import { isoDate } from '../../lib/schemas.js';
 
 /**
@@ -95,7 +96,7 @@ export type FarmSnapshot = z.infer<typeof farmSnapshotSchema>;
 
 export const runRequestSchema = z.object({
   question: z.string().trim().max(500).default(''),
-  language: z.enum(['en', 'hi', 'mr']).default('en'),
+  language: z.enum(LANG_CODES).default('en'),
   farm: farmSnapshotSchema,
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;

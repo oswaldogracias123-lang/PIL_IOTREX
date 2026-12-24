@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState, type ComponentType } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'motion/react';
@@ -7,8 +7,16 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { AppNotice } from '@/components/layout/AppNotice';
-import { AskIotrexVoice } from '@/components/AskIotrexVoice';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+
+/** Comes after the page itself. Without a connection the button is missing, but the page works. */
+const AskIotrexVoice = lazy<ComponentType>(() =>
+  import('@/components/AskIotrexVoice').then(
+    (m) => ({ default: m.AskIotrexVoice }),
+    () => ({ default: () => null })
+  )
+);
 
 const MOBILE_BOTTOM_TABS = [
   { to: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
@@ -16,6 +24,18 @@ const MOBILE_BOTTOM_TABS = [
   { to: '/intelligence', labelKey: 'nav.intelligence', icon: Sparkles },
   { to: '/finance', labelKey: 'nav.finance', icon: Coins },
 ] as const;
+
+function PageLoading() {
+  return (
+    <div className="space-y-5" aria-busy="true">
+      <Skeleton className="h-9 w-56 rounded-xl" />
+      <div className="grid gap-5 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 rounded-3xl" />)}
+      </div>
+      <Skeleton className="h-64 rounded-3xl" />
+    </div>
+  );
+}
 
 export function AppShell() {
   const { t } = useTranslation();
@@ -56,7 +76,10 @@ export function AppShell() {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             >
-              <Outlet />
+              {/* The menu stays on the screen while the code of a page loads. */}
+              <Suspense fallback={<PageLoading />}>
+                <Outlet />
+              </Suspense>
             </motion.div>
           </AnimatePresence>
         </main>
@@ -101,7 +124,9 @@ export function AppShell() {
         </button>
       </nav>
 
-      <AskIotrexVoice />
+      <Suspense fallback={null}>
+        <AskIotrexVoice />
+      </Suspense>
     </div>
   );
 }

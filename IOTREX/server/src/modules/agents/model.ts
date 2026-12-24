@@ -90,7 +90,7 @@ export function retryDelayMs(err: unknown, attempt: number): number | null {
   return 2_000 * 2 ** attempt + Math.round(Math.random() * 1_000);
 }
 
-function toModelError(err: unknown): ModelError {
+export function toModelError(err: unknown): ModelError {
   if (err instanceof ApiError) {
     if (err.status === 429) {
       return new ModelError('QUOTA_EXCEEDED', 'The Gemini limit for this project is used up. Try again later.');

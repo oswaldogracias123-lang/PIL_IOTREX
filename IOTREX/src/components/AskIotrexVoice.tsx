@@ -7,19 +7,23 @@ import { useAuth } from '@/context/AuthContext';
 import { useFarmContext } from '@/context/FarmContext';
 import { useOperations } from '@/context/OperationsContext';
 import {
-  askAssistant, listen, PAGE_PATHS, simpleCommand, speak,
+  askAssistant, listen, PAGE_PATHS, simpleCommand, speak, unlockAudio,
   type ChatMessage, type LangCode, type ListenProblem,
 } from '@/lib/assistant';
+import { translateNow } from '@/lib/autoTranslate';
+import { isLangCode } from '@/lib/languages';
 import { buildFarmSnapshot, withZoneNames, zoneNamesOf } from '@/lib/farmAgents';
 import { newId } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { fetchFarmWeather } from '@/services/weatherService';
 
-type Status = 'idle' | 'listening' | 'thinking' | 'speaking';
+type Status = 'idle' | 'listening' | 'thinking' | 'preparing' | 'speaking';
 
 const MAX_MESSAGES = 20;
 
-const QUICK_PROMPTS: Record<LangCode, string[]> = {
+/** Written by hand for these; every other language is translated from English. */
+type WrittenLang = 'en' | 'hi' | 'mr';
+const QUICK_PROMPTS: Record<WrittenLang, string[]> = {
   en: ['Should I water today?', 'Will it rain this week?', 'How much profit so far?', "What is today's mandi price?", 'Open Crop Doctor'],
   hi: ['क्या आज पानी देना चाहिए?', 'इस हफ़्ते बारिश होगी?', 'अब तक कितना मुनाफ़ा हुआ?', 'आज का मंडी भाव क्या है?', 'क्रॉप डॉक्टर खोलें'],
   mr: ['आज पाणी द्यावे का?', 'या आठवड्यात पाऊस पडेल का?', 'आतापर्यंत किती नफा झाला?', 'आजचा बाजारभाव काय आहे?', 'क्रॉप डॉक्टर उघडा'],
@@ -29,8 +33,8 @@ const TEXT = {
   en: {
     ask: 'Ask IOTREX', title: 'IOTREX Voice Assistant', ready: 'Ready to assist', placeholder: 'Ask or speak...',
     intro: 'Tap the mic and ask about your farm: watering, weather, crops, money or mandi prices.',
-    privacy: 'Your question and farm figures go to Google Gemini. Farm and zone names stay on this device, so please do not say private details.',
-    idle: '', listening: 'Listening… speak now', thinking: 'Checking your farm…', speaking: 'Speaking… tap to stop',
+    privacy: 'Your question, a recording of it in some languages, and farm figures go to Google Gemini. Farm and zone names stay on this device, so please do not say private details.',
+    idle: '', listening: 'Listening… speak now', thinking: 'Checking your farm…', preparing: 'Preparing the voice…', speaking: 'Speaking… tap to stop',
     mic: 'Start speaking', stop: 'Stop', mute: 'Turn voice off', unmute: 'Turn voice on', close: 'Close assistant', clear: 'Clear chat',
     send: 'Send', handsFree: 'Hands-free: listen again after each answer', login: 'Log in',
     needLogin: 'Log in to ask the AI assistant.', limit: 'The AI question limit for today is used up. Please try again tomorrow.', busy: 'The AI is very busy. Please wait a minute and ask again.',
@@ -41,12 +45,13 @@ const TEXT = {
     silent: 'I did not hear anything. Tap the mic and try again.',
     offline: 'Speech recognition could not connect. Check your internet, or type your question.',
     micFailed: 'The microphone did not start. Please try again.',
+    noVoice: 'The voice is not available right now, so please read the answer.',
   },
   hi: {
     ask: 'IOTREX से पूछें', title: 'IOTREX वॉइस सहायक', ready: 'मदद के लिए तैयार', placeholder: 'पूछें या बोलें...',
     intro: 'माइक दबाएँ और अपने खेत के बारे में पूछें: सिंचाई, मौसम, फसल, पैसा या मंडी भाव।',
-    privacy: 'आपका सवाल और खेत के आँकड़े Google Gemini को जाते हैं। खेत और ज़ोन के नाम इसी डिवाइस पर रहते हैं, इसलिए निजी जानकारी न बोलें।',
-    idle: '', listening: 'सुन रहा हूँ… अब बोलें', thinking: 'आपका खेत देख रहा हूँ…', speaking: 'बोल रहा हूँ… रोकने के लिए दबाएँ',
+    privacy: 'आपका सवाल, कभी-कभी उसकी रिकॉर्डिंग, और खेत के आँकड़े Google Gemini को जाते हैं। खेत और ज़ोन के नाम इसी डिवाइस पर रहते हैं, इसलिए निजी जानकारी न बोलें।',
+    idle: '', listening: 'सुन रहा हूँ… अब बोलें', thinking: 'आपका खेत देख रहा हूँ…', preparing: 'आवाज़ तैयार हो रही है…', speaking: 'बोल रहा हूँ… रोकने के लिए दबाएँ',
     mic: 'बोलना शुरू करें', stop: 'रोकें', mute: 'आवाज़ बंद करें', unmute: 'आवाज़ चालू करें', close: 'सहायक बंद करें', clear: 'बातचीत मिटाएँ',
     send: 'भेजें', handsFree: 'हैंड्स-फ़्री: हर जवाब के बाद फिर सुनें', login: 'लॉगिन',
     needLogin: 'AI सहायक से पूछने के लिए लॉगिन करें।', limit: 'आज के AI सवालों की सीमा पूरी हो गई है। कल फिर कोशिश करें।', busy: 'AI अभी बहुत व्यस्त है। एक मिनट रुककर फिर पूछें।',
@@ -57,12 +62,13 @@ const TEXT = {
     silent: 'कुछ सुनाई नहीं दिया। माइक दबाकर फिर बोलें।',
     offline: 'आवाज़ पहचान सेवा से संपर्क नहीं हुआ। इंटरनेट जाँचें, या सवाल टाइप करें।',
     micFailed: 'माइक शुरू नहीं हुआ। फिर कोशिश करें।',
+    noVoice: 'आवाज़ अभी उपलब्ध नहीं है, कृपया जवाब पढ़ें।',
   },
   mr: {
     ask: 'IOTREX ला विचारा', title: 'IOTREX व्हॉइस सहाय्यक', ready: 'मदतीसाठी तयार', placeholder: 'विचारा किंवा बोला...',
     intro: 'माइक दाबा आणि तुमच्या शेताबद्दल विचारा: सिंचन, हवामान, पीक, पैसे किंवा बाजारभाव.',
-    privacy: 'तुमचा प्रश्न आणि शेताचे आकडे Google Gemini ला जातात. शेत आणि झोनची नावे याच डिव्हाइसवर राहतात, म्हणून खाजगी माहिती बोलू नका.',
-    idle: '', listening: 'ऐकत आहे… आता बोला', thinking: 'तुमचे शेत तपासत आहे…', speaking: 'बोलत आहे… थांबवण्यासाठी दाबा',
+    privacy: 'तुमचा प्रश्न, कधीकधी त्याचे रेकॉर्डिंग, आणि शेताचे आकडे Google Gemini ला जातात. शेत आणि झोनची नावे याच डिव्हाइसवर राहतात, म्हणून खाजगी माहिती बोलू नका.',
+    idle: '', listening: 'ऐकत आहे… आता बोला', thinking: 'तुमचे शेत तपासत आहे…', preparing: 'आवाज तयार होत आहे…', speaking: 'बोलत आहे… थांबवण्यासाठी दाबा',
     mic: 'बोलायला सुरुवात करा', stop: 'थांबवा', mute: 'आवाज बंद करा', unmute: 'आवाज सुरू करा', close: 'सहाय्यक बंद करा', clear: 'संभाषण पुसा',
     send: 'पाठवा', handsFree: 'हँड्स-फ्री: प्रत्येक उत्तरानंतर पुन्हा ऐका', login: 'लॉगिन',
     needLogin: 'AI सहाय्यकाला विचारण्यासाठी लॉगिन करा.', limit: 'आजच्या AI प्रश्नांची मर्यादा संपली आहे. उद्या पुन्हा प्रयत्न करा.', busy: 'AI सध्या खूप व्यस्त आहे. एक मिनिट थांबून पुन्हा विचारा.',
@@ -73,11 +79,12 @@ const TEXT = {
     silent: 'काही ऐकू आले नाही. माइक दाबून पुन्हा बोला.',
     offline: 'आवाज ओळख सेवेशी संपर्क झाला नाही. इंटरनेट तपासा, किंवा प्रश्न टाइप करा.',
     micFailed: 'माइक सुरू झाला नाही. पुन्हा प्रयत्न करा.',
+    noVoice: 'आवाज सध्या उपलब्ध नाही, कृपया उत्तर वाचा.',
   },
 } as const;
 
-const PROBLEM_TEXT: Record<ListenProblem, 'unsupported' | 'blocked' | 'silent' | 'offline' | 'micFailed'> = {
-  unsupported: 'unsupported', blocked: 'blocked', silent: 'silent', offline: 'offline', failed: 'micFailed',
+const PROBLEM_TEXT: Record<ListenProblem, 'unsupported' | 'blocked' | 'silent' | 'offline' | 'micFailed' | 'needLogin' | 'limit'> = {
+  unsupported: 'unsupported', blocked: 'blocked', silent: 'silent', offline: 'offline', failed: 'micFailed', login: 'needLogin', limit: 'limit',
 };
 
 export function AskIotrexVoice() {
@@ -86,8 +93,9 @@ export function AskIotrexVoice() {
   const { accessToken } = useAuth();
   const { activeFarm, currency } = useFarmContext();
   const records = useOperations();
-  const lang: LangCode = i18n.language === 'hi' || i18n.language === 'mr' ? i18n.language : 'en';
-  const text = TEXT[lang];
+  const lang: LangCode = isLangCode(i18n.language) ? i18n.language : 'en';
+  const written: WrittenLang = lang === 'hi' || lang === 'mr' ? lang : 'en';
+  const text = TEXT[written];
 
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
@@ -95,6 +103,7 @@ export function AskIotrexVoice() {
   const [handsFree, setHandsFree] = useState(false);
   const [inputText, setInputText] = useState('');
   const [heard, setHeard] = useState('');
+  const [noVoice, setNoVoice] = useState(false);
   const [needLogin, setNeedLogin] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
@@ -130,20 +139,30 @@ export function AskIotrexVoice() {
     setOpen(false);
   };
 
+  /** A text of the app itself. When its translation is not there yet, it is spoken in English. */
+  const sayAppText = (content: string) => {
+    const spoken = written === 'en' ? translateNow(content) : { text: content, language: lang };
+    // Never keep a hands-free conversation going on errors; it would repeat them forever.
+    reply(content, spoken.language, false, spoken.text, spoken.text);
+  };
+
   const startListening = () => {
     stop();
+    unlockAudio();
     setStatus('listening');
     stopRef.current = listen(lang, {
       partial: setHeard,
+      processing: () => setStatus('thinking'),
       text: (spoken) => void ask(spoken, true),
       problem: (problem) => {
         stop();
+        if (problem === 'login') setNeedLogin(true);
         say('assistant', text[PROBLEM_TEXT[problem]]);
       },
-    });
+    }, accessToken);
   };
 
-  const reply = (content: string, replyLang: LangCode, bySpeech: boolean) => {
+  const reply = (content: string, replyLang: LangCode, bySpeech: boolean, spoken: string, cloudText: string) => {
     say('assistant', content);
     // Hands-free listens again only while the panel is open and the farmer is really talking.
     const done = () => {
@@ -154,8 +173,12 @@ export function AskIotrexVoice() {
       done();
       return;
     }
-    setStatus('speaking');
-    stopRef.current = speak(content, replyLang, done);
+    setStatus('preparing');
+    setNoVoice(false);
+    stopRef.current = speak(spoken, replyLang, (wasHeard) => {
+      if (!wasHeard) setNoVoice(true);
+      done();
+    }, { cloudText, accessToken, onStart: () => setStatus('speaking') });
   };
 
   const ask = async (raw: string, bySpeech: boolean) => {
@@ -182,7 +205,9 @@ export function AskIotrexVoice() {
     if (res.success && res.data) {
       const { reply: answer, language, open_page: page } = res.data;
       if (page && page in PAGE_PATHS) navigate(PAGE_PATHS[page]);
-      reply(withZoneNames(answer, zones), language, bySpeech);
+      const shown = withZoneNames(answer, zones);
+      // The cloud voice gets the answer with Z1, Z2… so that zone names stay on this device.
+      reply(shown, language, bySpeech, shown, answer);
       return;
     }
 
@@ -202,12 +227,12 @@ export function AskIotrexVoice() {
             : page
               ? text.opening
               : text.failed;
-    // Never keep a hands-free conversation going on errors; it would repeat them forever.
-    reply(problem, lang, false);
+    sayAppText(problem);
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    unlockAudio();
     void ask(inputText, false);
     setInputText('');
   };
@@ -278,7 +303,7 @@ export function AskIotrexVoice() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (!muted && status === 'speaking') stop();
+                    if (!muted && (status === 'speaking' || status === 'preparing')) stop();
                     setMuted((m) => !m);
                   }}
                   aria-pressed={muted}
@@ -299,6 +324,7 @@ export function AskIotrexVoice() {
               {messages.map((m) => (
                 <div
                   key={m.id}
+                  dir="auto"
                   className={cn(
                     'whitespace-pre-line rounded-2xl px-3 py-2 leading-relaxed',
                     m.role === 'user' ? 'ml-8 bg-[#14532D] text-white' : 'mr-6 border border-[#EAEBE6] bg-[#F7F8F5] text-[#141715]'
@@ -311,9 +337,10 @@ export function AskIotrexVoice() {
               {needLogin ? (
                 <Link to="/login" onClick={close} className="inline-block font-semibold text-[#14532D] underline">{text.login}</Link>
               ) : null}
+              {noVoice && status === 'idle' ? <p className="text-xs text-muted-foreground">{text.noVoice}</p> : null}
               {status !== 'idle' ? (
                 <p className="flex items-center gap-2 text-xs font-medium text-[#14532D]">
-                  {status === 'thinking' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : status === 'listening' ? <Mic className="h-3.5 w-3.5 animate-pulse text-red-600" /> : <Volume2 className="h-3.5 w-3.5" />}
+                  {status === 'thinking' || status === 'preparing' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : status === 'listening' ? <Mic className="h-3.5 w-3.5 animate-pulse text-red-600" /> : <Volume2 className="h-3.5 w-3.5" />}
                   {text[status]}
                 </p>
               ) : null}
@@ -321,12 +348,15 @@ export function AskIotrexVoice() {
             </div>
 
             <div className="flex gap-1.5 overflow-x-auto border-t border-[#EAEBE6] bg-[#FAFAF8] px-3 py-2">
-              {QUICK_PROMPTS[lang].map((prompt) => (
+              {QUICK_PROMPTS[written].map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   disabled={status === 'thinking'}
-                  onClick={() => void ask(prompt, false)}
+                  onClick={() => {
+                    unlockAudio();
+                    void ask(translateNow(prompt).text, false);
+                  }}
                   className="shrink-0 rounded-full border border-[#DCE4DD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14532D] transition-colors hover:bg-[#EDF4EE] disabled:opacity-50"
                 >
                   {prompt}

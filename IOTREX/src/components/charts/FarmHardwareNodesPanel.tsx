@@ -21,13 +21,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import {
-  BOTANICAL_PALETTE,
-  DualWaveAreaChart,
-  FrostedChartTooltip,
-  PeakSplineAreaChart,
-  SliderProgressBar,
-} from '@/components/charts/FarmCharts';
+import { DualWaveAreaChart, FrostedChartTooltip, PeakSplineAreaChart } from '@/components/charts/FarmCharts';
+import { BOTANICAL_PALETTE, SliderProgressBar } from '@/components/charts/Gauges';
 import { PumpControlCard } from '@/components/common/PumpControlCard';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SpotlightCard } from '@/components/ui/craft';

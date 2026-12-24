@@ -24,16 +24,14 @@ import { useOperations } from '@/context/OperationsContext';
 import { useAuth } from '@/context/AuthContext';
 import { fetchFarmWeather, type FarmWeatherBundle } from '@/services/weatherService';
 import { areaStateLabel } from '@/lib/farmerCopy';
-import { SensorTelemetryCharts } from '@/components/charts/SensorTelemetryCharts';
-import { FarmHardwareNodesPanel } from '@/components/charts/FarmHardwareNodesPanel';
+import { BOTANICAL_PALETTE, SegmentedRadialFanGauge, SliderProgressBar } from '@/components/charts/Gauges';
 import {
-  BOTANICAL_PALETTE,
   BotanicalDonutChart,
   DualWaveAreaChart,
+  FarmHardwareNodesPanel,
   PeakSplineAreaChart,
-  SegmentedRadialFanGauge,
-  SliderProgressBar,
-} from '@/components/charts/FarmCharts';
+  SensorTelemetryCharts,
+} from '@/components/charts/LazyCharts';
 import { Button } from '@/components/ui/button';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {

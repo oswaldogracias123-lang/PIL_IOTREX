@@ -212,3 +212,8 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .animate-aurora, .animate-aurora-slow, .animate-float-soft, .animate-pulse-ring, .animate-orbit-dot, .text-shimmer { animation: none; }
 }
+
+/* Urdu, Sindhi and Kashmiri: each text runs right to left; the page layout stays as it is. */
+html[data-rtl-text] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, span, label, button, a, div) {
+  unicode-bidi: plaintext;
+}

@@ -6,34 +6,21 @@ import { AuthProvider } from '@/context/AuthContext';
 import { FarmProvider } from '@/context/FarmContext';
 import { OperationsProvider } from '@/context/OperationsContext';
 import { AppShell } from '@/components/layout/AppShell';
-import { DashboardPage } from '@/pages/DashboardPage';
+import { pages } from '@/lib/pages';
 
-const MyFarmsPage = lazy(() => import('@/pages/MyFarmsPage').then((m) => ({ default: m.MyFarmsPage })));
-const FarmIntelligencePage = lazy(() =>
-  import('@/pages/FarmIntelligencePage').then((m) => ({ default: m.FarmIntelligencePage }))
-);
-const CropManagementPage = lazy(() =>
-  import('@/pages/CropManagementPage').then((m) => ({ default: m.CropManagementPage }))
-);
-const FinancePage = lazy(() => import('@/pages/FinancePage').then((m) => ({ default: m.FinancePage })));
-const ReportsHistoryPage = lazy(() =>
-  import('@/pages/ReportsHistoryPage').then((m) => ({ default: m.ReportsHistoryPage }))
-);
-const NotificationsPage = lazy(() =>
-  import('@/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
-);
-const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const FarmRegistrationPage = lazy(() =>
-  import('@/pages/FarmRegistrationPage').then((m) => ({ default: m.FarmRegistrationPage }))
-);
-const FormalCorrectionPage = lazy(() =>
-  import('@/pages/FormalCorrectionPage').then((m) => ({ default: m.FormalCorrectionPage }))
-);
-const LoginPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.LoginPage })));
-const RegisterPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.RegisterPage })));
-const OnboardingPage = lazy(() =>
-  import('@/pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage }))
-);
+const DashboardPage = lazy(() => pages.dashboard().then((m) => ({ default: m.DashboardPage })));
+const MyFarmsPage = lazy(() => pages.myFarms().then((m) => ({ default: m.MyFarmsPage })));
+const FarmIntelligencePage = lazy(() => pages.farmIntelligence().then((m) => ({ default: m.FarmIntelligencePage })));
+const CropManagementPage = lazy(() => pages.cropManagement().then((m) => ({ default: m.CropManagementPage })));
+const FinancePage = lazy(() => pages.finance().then((m) => ({ default: m.FinancePage })));
+const ReportsHistoryPage = lazy(() => pages.reportsHistory().then((m) => ({ default: m.ReportsHistoryPage })));
+const NotificationsPage = lazy(() => pages.notifications().then((m) => ({ default: m.NotificationsPage })));
+const SettingsPage = lazy(() => pages.settings().then((m) => ({ default: m.SettingsPage })));
+const FarmRegistrationPage = lazy(() => pages.farmRegistration().then((m) => ({ default: m.FarmRegistrationPage })));
+const FormalCorrectionPage = lazy(() => pages.formalCorrection().then((m) => ({ default: m.FormalCorrectionPage })));
+const LoginPage = lazy(() => pages.auth().then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => pages.auth().then((m) => ({ default: m.RegisterPage })));
+const OnboardingPage = lazy(() => pages.onboarding().then((m) => ({ default: m.OnboardingPage })));
 
 function LegacyPathRedirect() {
   const { pathname, search, hash } = useLocation();

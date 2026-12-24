@@ -34,6 +34,15 @@ The AI workers need Python 3.11 and the model files in `ai-workers/weights/`, wh
 
 One check makes about 10 Gemini requests. `AGENT_RUNS_PER_DAY` limits checks for the whole server. The code is in `server/src/modules/agents/`; names, ID details, zone and farm names, and coordinates are never sent to Gemini.
 
+## Languages and voice
+
+The app has English and 30 Indian languages; the list is in `server/src/lib/languages.ts`. Choose one with the globe button or in Settings.
+
+- **Page texts:** Hindi and Marathi menus are written by hand (`src/i18n/hi.ts`, `mr.ts`). All other texts are translated by Gemini the first time someone opens a page in that language, and saved in `server/translations/`. Commit those files to ship them; a wrong translation can be corrected there. Hosts such as Render lose files that are not committed when they restart.
+- **After changing English texts:** run `npm run i18n:extract` in `IOTREX/`. Only texts in that list are translated, so names and numbers a farmer typed are never sent.
+- **Voice:** the device's own voice is used when it has one for the language, otherwise Gemini speaks. Languages without speech recognition in the browser are recorded and written down by Gemini.
+- **Limits:** `VOICE_REQUESTS_PER_DAY` and `TRANSLATION_REQUESTS_PER_DAY` in `server/.env`.
+
 ## Test it
 
 ```bash
