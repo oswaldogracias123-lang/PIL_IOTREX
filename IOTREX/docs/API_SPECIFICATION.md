@@ -47,6 +47,7 @@
 | **Soil Intelligence** | `POST /api/v1/farms/:farmId/soil-reports`, `GET /api/v1/farms/:farmId/soil-reports`, `PATCH /api/v1/soil-reports/:reportId/verify`, `GET /api/v1/farms/:farmId/soil-samples` |
 | **Weather** | `GET /api/v1/farms/:farmId/weather`, `GET /api/v1/farms/:farmId/weather/history` |
 | **Optional field-sensor** | `GET /api/v1/farms/:farmId/sensors/status`, `POST /api/v1/farms/:farmId/sensors/connect`, `POST /api/v1/farms/:farmId/sensors/disconnect`, `POST /api/v1/farms/:farmId/sensors/:sensorId/relocate` |
+| **Hardware readings & calibration** | `GET /api/v1/nodes/:nodeId/readings?limit=`, `GET/POST /api/v1/nodes/:nodeId/calibration`, `DELETE /api/v1/nodes/:nodeId/calibration/:sensor?zone=` |
 | **Farm Operations** | CRUD: `/api/v1/farms/:farmId/activities`, `/irrigation`, `/irrigation-schedules`, `/expenses`, `/harvests`, `/sales` |
 | **Analytics, History & Export** | `GET /api/v1/farms/:farmId/analytics`, `GET /api/v1/farms/:farmId/history`, `POST /api/v1/farms/:farmId/exports` (CSV/Excel/PDF), `GET /api/v1/exports/:exportId` |
 | **Notifications & Stream** | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:id`, `POST /api/v1/notifications/read-all`, `GET /api/v1/stream/events` (SSE) |

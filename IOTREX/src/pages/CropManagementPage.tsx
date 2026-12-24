@@ -251,7 +251,9 @@ export function CropManagementPage() {
           : c
       )
     );
-    if (activeFarm) {
+    // New cycles come first. An older one must not change the stage of the crop that grows there now.
+    const isNewest = farmCycles.find((c) => c.sectionId === cycle.sectionId)?.id === cycle.id;
+    if (activeFarm && isNewest) {
       updateSection(activeFarm.id, cycle.sectionId, {
         growthStage: nextStage,
         stageSource: 'farmer_confirmed',

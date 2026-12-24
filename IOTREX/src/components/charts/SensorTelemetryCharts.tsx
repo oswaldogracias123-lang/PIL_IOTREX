@@ -108,9 +108,7 @@ export function SensorTelemetryCharts({
           <p className="mt-0.5 text-xs text-muted-foreground">
             {hasLiveSensorPoints
               ? `Real-time readings reported by the connected sensor in ${zoneName}.`
-              : sensorsConnectedOnFarm
-                ? `No live sensor readings have arrived for ${zoneName} yet. Showing live local weather observations.`
-                : 'No farm sensors connected. Showing live 24-hour weather observations for your farm coordinates.'}
+              : 'Live 24-hour weather observations for your farm coordinates.'}
           </p>
         </div>
 

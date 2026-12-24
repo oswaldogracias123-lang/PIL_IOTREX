@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LANG_CODES } from '../../lib/languages.js';
 import { isoDate } from '../../lib/schemas.js';
 
 /**
@@ -95,7 +96,7 @@ export type FarmSnapshot = z.infer<typeof farmSnapshotSchema>;
 
 export const runRequestSchema = z.object({
   question: z.string().trim().max(500).default(''),
-  language: z.enum(['en', 'hi', 'mr']).default('en'),
+  language: z.enum(LANG_CODES).default('en'),
   farm: farmSnapshotSchema,
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
@@ -116,7 +117,6 @@ export const findingSchema = z.object({
   risk_level: z.enum(['low', 'medium', 'high', 'unknown']),
   evidence: z.array(text(300)).max(8),
   recommendation: text(500),
-  missing_data: z.array(text(200)).max(6),
 });
 export type Finding = z.infer<typeof findingSchema>;
 
@@ -140,7 +140,6 @@ export const reportSchema = z.object({
   overall_risk: z.enum(['low', 'medium', 'high', 'unknown']),
   conflicts_resolved: z.array(text(400)).max(5),
   actions: z.array(actionSchema).max(3),
-  missing_data: z.array(text(200)).max(8),
 });
 export type Report = z.infer<typeof reportSchema>;
 

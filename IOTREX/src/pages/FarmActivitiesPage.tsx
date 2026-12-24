@@ -150,7 +150,7 @@ export function FarmActivitiesPage() {
                   <th className="pb-2 font-medium">Activity</th>
                   <th className="pb-2 font-medium">Section</th>
                   <th className="pb-2 font-medium">Quantity</th>
-                  <th className="pb-2 font-medium">Cost ({currency})</th>
+                  <th className="pb-2 font-medium">Cost</th>
                   <th className="pb-2 font-medium">Notes</th>
                   <th className="pb-2 text-right font-medium">Action</th>
                 </tr>
@@ -165,7 +165,7 @@ export function FarmActivitiesPage() {
                       {act.quantity} {act.unit}
                     </td>
                     <td className="py-2.5 font-mono tabular-nums">
-                      {act.cost > 0 ? `${currency} ${act.cost.toLocaleString()}` : '—'}
+                      {act.cost > 0 ? `${act.currency ?? currency} ${act.cost.toLocaleString()}` : '—'}
                       {act.linkedExpenseId ? (
                         <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-800">
                           Linked
@@ -247,6 +247,7 @@ export function FarmActivitiesPage() {
                 <label className="font-medium">Date *</label>
                 <Input
                   type="date"
+                  required
                   value={formState.date}
                   onChange={(e) => setFormState((s) => ({ ...s, date: e.target.value }))}
                 />
@@ -274,6 +275,7 @@ export function FarmActivitiesPage() {
                 <Input
                   type="number"
                   min={0}
+                  step="any"
                   value={formState.cost}
                   onChange={(e) => setFormState((s) => ({ ...s, cost: e.target.value }))}
                 />

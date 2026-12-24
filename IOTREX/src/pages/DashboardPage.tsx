@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { dateLocale } from '@/lib/languages';
 import {
   AlertTriangle,
   ArrowRight,
@@ -23,17 +24,17 @@ import { useFarmContext } from '@/context/FarmContext';
 import { useOperations } from '@/context/OperationsContext';
 import { useAuth } from '@/context/AuthContext';
 import { fetchFarmWeather, type FarmWeatherBundle } from '@/services/weatherService';
+import { OtherCurrencyNote } from '@/components/common/OtherCurrencyNote';
 import { areaStateLabel } from '@/lib/farmerCopy';
-import { SensorTelemetryCharts } from '@/components/charts/SensorTelemetryCharts';
-import { FarmHardwareNodesPanel } from '@/components/charts/FarmHardwareNodesPanel';
+import { inCurrency } from '@/lib/records';
+import { BOTANICAL_PALETTE, SegmentedRadialFanGauge, SliderProgressBar } from '@/components/charts/Gauges';
 import {
-  BOTANICAL_PALETTE,
   BotanicalDonutChart,
   DualWaveAreaChart,
+  FarmHardwareNodesPanel,
   PeakSplineAreaChart,
-  SegmentedRadialFanGauge,
-  SliderProgressBar,
-} from '@/components/charts/FarmCharts';
+  SensorTelemetryCharts,
+} from '@/components/charts/LazyCharts';
 import { Button } from '@/components/ui/button';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -47,8 +48,8 @@ import {
 import { cn } from '@/lib/utils';
 
 export function DashboardPage() {
-  const { t } = useTranslation();
-  const { activeFarm, activeFarms, formatArea, tempUnit, setTempUnit, currency, sensorMode } = useFarmContext();
+  const { t, i18n } = useTranslation();
+  const { activeFarm, activeFarms, formatArea, areaUnit, tempUnit, setTempUnit, currency, sensorMode } = useFarmContext();
   const { activities, irrigations, expenses, sales, harvests } = useOperations();
   const { user } = useAuth();
   const [weather, setWeather] = useState<FarmWeatherBundle | null>(null);
@@ -60,6 +61,8 @@ export function DashboardPage() {
     if (!farm) return;
     let cancelled = false;
     setWeatherStatus('loading');
+    // The weather of the farm that was open before must not be shown for this one.
+    setWeather((shown) => (shown?.farmId === farm.id ? shown : null));
     fetchFarmWeather(farm.id, farm.centroid[1], farm.centroid[0])
       .then((res) => {
         if (!cancelled) {
@@ -89,14 +92,15 @@ export function DashboardPage() {
   );
 
   const farmExpenses = useMemo(
-    () => (farm ? expenses.filter((e) => e.farmId === farm.id) : []),
-    [expenses, farm]
+    () => (farm ? inCurrency(expenses.filter((e) => e.farmId === farm.id), currency) : []),
+    [expenses, farm, currency]
   );
 
   const farmSales = useMemo(
-    () => (farm ? sales.filter((s) => s.farmId === farm.id) : []),
-    [sales, farm]
+    () => (farm ? inCurrency(sales.filter((s) => s.farmId === farm.id), currency) : []),
+    [sales, farm, currency]
   );
+  const notCounted = [...expenses, ...sales].filter((r) => r.farmId === farm?.id && r.currency !== currency).length;
 
   const farmHarvests = useMemo(
     () => (farm ? harvests.filter((h) => h.farmId === farm.id) : []),
@@ -160,27 +164,27 @@ export function DashboardPage() {
     const map: Record<string, number> = {};
     farm.sections.forEach((z) => {
       const key = z.cropName || 'Unassigned';
-      map[key] = (map[key] ?? 0) + Number(z.areaAcres.toFixed(2));
+      map[key] = (map[key] ?? 0) + z.areaAcres * (areaUnit === 'hectares' ? 0.404686 : 1);
     });
     return Object.entries(map).map(([name, value], idx) => ({
       name,
       value: Number(value.toFixed(2)),
       color: BOTANICAL_PALETTE[idx % BOTANICAL_PALETTE.length],
     }));
-  }, [farm]);
+  }, [farm, areaUnit]);
 
   const firstName =
     ((user?.user_metadata?.full_name as string | undefined) || user?.email?.split('@')[0] || 'Farmer').split(/\s+/)[0];
 
   const todayFormatted = useMemo(
     () =>
-      new Date().toLocaleDateString(undefined, {
+      new Date().toLocaleDateString(dateLocale(i18n.language), {
         weekday: 'long',
         day: 'numeric',
         month: 'short',
         year: 'numeric',
       }),
-    []
+    [i18n.language]
   );
 
   if (!farm) {
@@ -247,7 +251,9 @@ export function DashboardPage() {
             {farm.state ? `, ${farm.state}` : ''} —{' '}
             {attentionZones.length > 0
               ? t('dashboard.zonesNeedCheck', { count: attentionZones.length })
-              : t('dashboard.operationsSmooth')}
+              : unassessedZones.length > 0
+                ? t('dashboard.zonesNotAssessed', { count: unassessedZones.length })
+                : t('dashboard.operationsSmooth')}
           </p>
         </div>
 
@@ -407,7 +413,11 @@ export function DashboardPage() {
                 ) : (
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                    <span>{t('dashboard.allZonesSteady')}</span>
+                    <span>
+                      {unassessedZones.length > 0
+                        ? t('dashboard.zonesNotAssessed', { count: unassessedZones.length })
+                        : t('dashboard.allZonesSteady')}
+                    </span>
                   </li>
                 )}
                 {pendingTasksCount > 0 ? (
@@ -429,13 +439,15 @@ export function DashboardPage() {
             asChild
             className="mt-4 w-full justify-between rounded-full bg-white px-4 text-xs font-semibold text-foreground shadow-xs ring-1 ring-[#EAEBE6] hover:bg-[#14532D] hover:text-white"
           >
-            <Link to="/intelligence">
+            <Link to="/intelligence?tab=doctor">
               <span>{t('dashboard.askCropDoctorCta')}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </Button>
         </div>
       </div>
+
+      <OtherCurrencyNote count={notCounted} />
 
       {/* ROW 2: Soilless Dual-Wave Cost & Revenue Chart + 2x2 Mini KPIs */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -573,7 +585,7 @@ export function DashboardPage() {
               data={cropAreaShare}
               centerValue={formatArea(farm.areaAcres)}
               centerLabel={t('dashboard.totalArea')}
-              valueSuffix=" ac"
+              valueSuffix={areaUnit === 'hectares' ? ' ha' : ' ac'}
               height={185}
               emptyTitle={t('dashboard.noZonesAssigned')}
               emptySubtitle={t('dashboard.noZonesAssignedSub')}

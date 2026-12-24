@@ -39,6 +39,14 @@ MIN_CROP_CONFIDENCE = 0.65
 MIN_CLASSIFIER_ALONE = 0.85
 # Share of the classifier's probability that must also be on a disease of the same crop.
 MIN_DISEASE_AGREEMENT = 0.4
+# From here the leaf detector names a disease without the classifier, which knows only lab photos. On the
+# 236 PlantDoc test photos this gave more right answers at the same accuracy (about 75%).
+MIN_DISEASE_ALONE = 0.75
+# The detector has no healthy class for these (or hardly knows it), so it must be surer.
+CROPS_WITHOUT_HEALTHY = {"Corn", "Squash", "Potato"}
+MIN_DISEASE_ALONE_WITHOUT_HEALTHY = 0.85
+# A weaker match is still shown to the farmer, but only as a possibility.
+MIN_POSSIBLE = 0.5
 # Pests are small, so they are searched at a higher resolution. Below 70% the 102-class pest model
 # also "finds" insects on healthy leaves.
 PEST_IMAGE_SIZE = 960
@@ -312,8 +320,8 @@ def _single_box(
 def _judge(leaf_boxes: list[dict[str, Any]], ai_cls: dict[str, Any]) -> tuple[str, str, bool, float] | None:
     """Decide on (plant, condition, is_healthy, confidence), or None when the evidence is too weak.
 
-    The leaf detector has no healthy class for some crops (corn, squash) and does not know pests, so
-    it reports a disease on healthy corn. A disease is therefore only named when both models see one.
+    A disease is named when both models see one, or when the leaf detector is sure enough by itself.
+    It has no healthy class for some crops and reports a disease on healthy corn, so there it must be surer.
     """
     if not leaf_boxes:
         if ai_cls["confidence"] < MIN_CLASSIFIER_ALONE:
@@ -328,13 +336,25 @@ def _judge(leaf_boxes: list[dict[str, Any]], ai_cls: dict[str, Any]) -> tuple[st
     disease_share = sum(p for (crop, _, healthy), p in same_crop if crop == plant and not healthy)
     diseased = next((d for d in parsed if d[0] == plant and not d[2]), None)
 
-    if diseased and disease_share >= MIN_DISEASE_AGREEMENT:
+    alone = MIN_DISEASE_ALONE_WITHOUT_HEALTHY if plant in CROPS_WITHOUT_HEALTHY else MIN_DISEASE_ALONE
+    if diseased and (disease_share >= MIN_DISEASE_AGREEMENT or diseased[3] >= alone):
         return plant, diseased[1], False, diseased[3]
-    # Only one of the two models sees a disease. The classifier reaches 70% on healthy field photos,
+    # The detector is not sure enough, or only the classifier sees a disease. The classifier reaches 70% on healthy field photos,
     # so it needs to be nearly certain before it can overrule healthy-looking leaves.
     if diseased or disease_share >= MIN_CLASSIFIER_ALONE:
         return None
     return plant, "Healthy", True, parsed[0][3]
+
+
+def _best_guess(leaf_boxes: list[dict[str, Any]]) -> tuple[str, str, float] | None:
+    """(plant, condition, confidence) to show as a possibility when `_judge` could not decide."""
+    if not leaf_boxes or leaf_boxes[0]["confidence"] < MIN_POSSIBLE:
+        return None
+    plant, condition, healthy = _parse_detector_label(leaf_boxes[0]["label"])
+    if plant == "Plant":
+        return None
+    # Healthy is never suggested here: the other model saw a disease, or the match is weak.
+    return plant, "Not sure" if healthy else f"Possible {condition}", leaf_boxes[0]["confidence"]
 
 
 DISCLAIMER = "AI visual screening guidance only. Confirm physically in the field and consult an agronomist before spraying."
@@ -392,12 +412,15 @@ def analyze_plant_image(
     ai_cls = _classify_plant_ai(pil_img, preferred_plant=preferred_plant)
     verdict = _judge(leaf_boxes, ai_cls)
     certain = verdict is not None
-    detected_plant, detected_condition, is_healthy, confidence = verdict or (
-        "Not sure",
-        "Not sure",
-        False,
-        max(ai_cls["confidence"], leaf_boxes[0]["confidence"] if leaf_boxes else 0.0),
-    )
+    guess = None if certain else _best_guess(leaf_boxes)
+    if verdict:
+        detected_plant, detected_condition, is_healthy, confidence = verdict
+    elif guess:
+        detected_plant, detected_condition, confidence = guess
+        is_healthy = False
+    else:
+        detected_plant, detected_condition, is_healthy = "Not sure", "Not sure", False
+        confidence = max(ai_cls["confidence"], leaf_boxes[0]["confidence"] if leaf_boxes else 0.0)
 
     if pest_boxes:
         # A visible insect matters more than the leaf result, and often is what confused it.
@@ -457,7 +480,7 @@ def analyze_plant_image(
     yellow_mask = cv2.morphologyEx(yellow_mask, cv2.MORPH_OPEN, k_small)
     spot_mask = cv2.morphologyEx(spot_mask, cv2.MORPH_OPEN, k_small)
 
-    label = pest_boxes[0]["label"] if pest_boxes else f"{detected_plant} · {detected_condition}" if certain else "Not sure"
+    label = pest_boxes[0]["label"] if pest_boxes else f"{detected_plant} · {detected_condition}" if certain or guess else "Not sure"
     color = "#eab308" if not certain else "#10b981" if is_healthy else "#f97316"
     detections = _single_box(pest_boxes or leaf_boxes, foliage_mask, label, color, confidence)
 
@@ -490,9 +513,9 @@ def analyze_plant_image(
     elif not certain:
         possibilities.append(
             {
-                "title": "Not sure what this is",
-                "likelihood": "No clear match",
-                "explanation": "The AI models do not agree or do not know this plant well enough, so no plant or disease is named. The matches above are only guesses.",
+                "title": f"{detected_plant} — {detected_condition}" if guess else "Not sure what this is",
+                "likelihood": f"{round(confidence * 100)}% AI match, not confirmed" if guess else "No clear match",
+                "explanation": "The AI models do not agree or do not know this plant well enough. Take this as a guess, not as a result.",
                 "next_steps": [
                     "Photograph one leaf in daylight, close enough to fill most of the picture.",
                     "Check the stem and the underside of the leaves for insects; this tool does not recognise most pests.",

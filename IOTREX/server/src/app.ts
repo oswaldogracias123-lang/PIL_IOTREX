@@ -8,14 +8,18 @@ import { meRouter } from './modules/me/me.routes.js';
 import { farmsRouter } from './modules/farms/farms.routes.js';
 import { operationsRouter } from './modules/operations/operations.routes.js';
 import { sensorsRouter } from './modules/sensors/sensors.routes.js';
+import { calibrationRouter } from './modules/calibration/calibration.routes.js';
 import { intelligenceRouter } from './modules/intelligence/intelligence.routes.js';
 import { correctionsRouter } from './modules/corrections/corrections.routes.js';
 import { marketRouter } from './modules/market/market.routes.js';
 import { createAgentsRouter } from './modules/agents/agents.routes.js';
 import { createAssistantRouter } from './modules/assistant/assistant.routes.js';
+import { createSpeechRouter } from './modules/speech/speech.routes.js';
+import { createWhatsAppRouter, type WhatsAppParts } from './modules/whatsapp/whatsapp.routes.js';
+import type { SpeechEngine } from './modules/speech/speech.js';
 import type { AgentModel } from './modules/agents/model.js';
 
-export function createApp(agentModel?: AgentModel) {
+export function createApp(agentModel?: AgentModel, speech?: SpeechEngine, whatsapp?: WhatsAppParts) {
   const app = express();
 
   app.use(attachRequestId);
@@ -31,6 +35,8 @@ export function createApp(agentModel?: AgentModel) {
       credentials: true,
     })
   );
+  // Before the JSON parser: Meta's signature is checked against the unchanged bytes.
+  app.use('/api/v1', createWhatsAppRouter(agentModel, whatsapp));
   app.use(express.json({ limit: '2mb' }));
 
   // Versioned /api/v1 routes
@@ -39,11 +45,13 @@ export function createApp(agentModel?: AgentModel) {
   app.use('/api/v1', farmsRouter);
   app.use('/api/v1', operationsRouter);
   app.use('/api/v1', sensorsRouter);
+  app.use('/api/v1', calibrationRouter);
   app.use('/api/v1', intelligenceRouter);
   app.use('/api/v1', correctionsRouter);
   app.use('/api/v1', marketRouter);
   app.use('/api/v1', createAgentsRouter(agentModel));
   app.use('/api/v1', createAssistantRouter(agentModel));
+  app.use('/api/v1', createSpeechRouter(speech));
 
   // 404 Handler
   app.use((req, res) => {

@@ -5,7 +5,9 @@ import { MandiPricesCard } from '@/components/common/MandiPricesCard';
 import { MetricCard } from '@/components/common/MetricCard';
 import { ClassificationBadge } from '@/components/common/StatusBadge';
 import { EmptyState } from '@/components/common/States';
+import { OtherCurrencyNote } from '@/components/common/OtherCurrencyNote';
 import { localDateString } from '@/lib/date';
+import { inCurrency, zoneOfCrop } from '@/lib/records';
 import { useFarmContext } from '@/context/FarmContext';
 import { useOperations, type HarvestRecord, type SaleRecord } from '@/context/OperationsContext';
 import { Button } from '@/components/ui/button';
@@ -42,7 +44,6 @@ export function HarvestRevenuePage() {
   const [saleError, setSaleError] = useState<string | null>(null);
 
   const [harvestForm, setHarvestForm] = useState({
-    sectionName: '',
     cropName: 'Tomato',
     harvestDate: localDateString(),
     quantityKg: '500',
@@ -70,10 +71,11 @@ export function HarvestRevenuePage() {
     () => sales.filter((s) => s.farmId === activeFarm?.id),
     [sales, activeFarm?.id]
   );
-  const totalRecordedExpenses = useMemo(
-    () => expenses.filter((e) => e.farmId === activeFarm?.id).reduce((acc, e) => acc + e.amount, 0),
-    [expenses, activeFarm?.id]
-  );
+  const farmExpenses = expenses.filter((e) => e.farmId === activeFarm?.id);
+  const countedExpenses = inCurrency(farmExpenses, currency);
+  const countedSales = inCurrency(farmSales, currency);
+  const totalRecordedExpenses = countedExpenses.reduce((acc, e) => acc + e.amount, 0);
+  const notCounted = farmExpenses.length - countedExpenses.length + farmSales.length - countedSales.length;
 
   // Unsold harvest first, then what is growing now.
   const mandiCrops = Array.from(
@@ -90,7 +92,7 @@ export function HarvestRevenuePage() {
   const totalHarvestedKg = farmHarvests.reduce((acc, h) => acc + h.quantityKg, 0);
   const totalSoldKg = farmSales.reduce((acc, s) => acc + s.quantitySoldKg, 0);
   const totalRemainingKg = Math.max(0, totalHarvestedKg - totalSoldKg);
-  const totalRevenue = farmSales.reduce((acc, s) => acc + s.revenue, 0);
+  const totalRevenue = countedSales.reduce((acc, s) => acc + s.revenue, 0);
   const recordedProfit = totalRevenue - totalRecordedExpenses;
   const totalHarvestAreaAcres = farmHarvests.reduce((acc, h) => acc + h.areaAcres, 0);
   const yieldPerAcre = totalHarvestAreaAcres > 0 ? totalHarvestedKg / totalHarvestAreaAcres : 0;
@@ -107,7 +109,7 @@ export function HarvestRevenuePage() {
     setHarvestError(null);
     addHarvest({
       farmId: activeFarm.id,
-      sectionName: harvestForm.sectionName || activeFarm.sections[0]?.name || 'Whole Farm',
+      sectionName: zoneOfCrop(activeFarm.sections, harvestForm.cropName),
       cropName: harvestForm.cropName,
       harvestDate: harvestForm.harvestDate,
       quantityKg,
@@ -219,6 +221,8 @@ export function HarvestRevenuePage() {
           icon={Wheat}
         />
       </div>
+
+      <OtherCurrencyNote count={notCounted} />
 
       {activeFarm ? <MandiPricesCard farm={activeFarm} crops={mandiCrops} /> : null}
 
@@ -367,6 +371,7 @@ export function HarvestRevenuePage() {
               <div className="space-y-1">
                 <label className="font-medium">Crop *</label>
                 <Input
+                  required
                   value={harvestForm.cropName}
                   onChange={(e) => setHarvestForm((s) => ({ ...s, cropName: e.target.value }))}
                 />
@@ -375,6 +380,7 @@ export function HarvestRevenuePage() {
                 <label className="font-medium">Harvest Date *</label>
                 <Input
                   type="date"
+                  required
                   value={harvestForm.harvestDate}
                   onChange={(e) => setHarvestForm((s) => ({ ...s, harvestDate: e.target.value }))}
                 />
@@ -385,7 +391,9 @@ export function HarvestRevenuePage() {
                 <label className="font-medium">Quantity (kg) *</label>
                 <Input
                   type="number"
-                  min={1}
+                  min={0.01}
+                  step="any"
+                  required
                   value={harvestForm.quantityKg}
                   onChange={(e) => setHarvestForm((s) => ({ ...s, quantityKg: e.target.value }))}
                 />
@@ -394,8 +402,9 @@ export function HarvestRevenuePage() {
                 <label className="font-medium">Harvested Area (acres)</label>
                 <Input
                   type="number"
-                  step="0.1"
-                  min={0.1}
+                  step="any"
+                  min={0.01}
+                  required
                   value={harvestForm.areaAcres}
                   onChange={(e) => setHarvestForm((s) => ({ ...s, areaAcres: e.target.value }))}
                 />
@@ -443,7 +452,9 @@ export function HarvestRevenuePage() {
                 <label className="font-medium">Quantity Sold (kg) *</label>
                 <Input
                   type="number"
-                  min={1}
+                  min={0.01}
+                  step="any"
+                  required
                   value={saleForm.quantitySoldKg}
                   onChange={(e) => setSaleForm((s) => ({ ...s, quantitySoldKg: e.target.value }))}
                 />
@@ -452,7 +463,9 @@ export function HarvestRevenuePage() {
                 <label className="font-medium">Price / kg ({currency}) *</label>
                 <Input
                   type="number"
-                  min={1}
+                  min={0.01}
+                  step="any"
+                  required
                   value={saleForm.pricePerKg}
                   onChange={(e) => setSaleForm((s) => ({ ...s, pricePerKg: e.target.value }))}
                 />

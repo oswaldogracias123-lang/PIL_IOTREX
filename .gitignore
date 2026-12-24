@@ -19,6 +19,8 @@ CODES/*/build/
 !.env.example
 secrets.h
 cloud_tunnels.json
+# Farmers' phone numbers and farm data for WhatsApp
+IOTREX/server/.data/
 dual_tunnels.json
 *.xlsx
 

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { Leaf, ShieldCheck } from 'lucide-react';
@@ -33,6 +34,7 @@ function AuthLayout({
   subtitle: string;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="grid min-h-dvh lg:grid-cols-2 bg-background">
       <div className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0d351d] via-[#14532d] to-[#166534] p-10 text-[#fafaf7]">
@@ -56,7 +58,8 @@ function AuthLayout({
         </div>
         <div className="relative z-10 space-y-4">
           <BlurText
-            text="Observe the farm. Understand the changes. Locate the problem."
+            // Shown word by word, so the page translator cannot find it.
+            text={t('brand.motto')}
             className="font-display text-4xl font-bold leading-tight text-white"
             delay={80}
             animateBy="words"

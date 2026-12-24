@@ -21,10 +21,17 @@ const envSchema = z.object({
   AI_WORKER_URL: z.string().optional(),
   SENSOR_API_URL: z.string().optional().default(''),
   DATA_GOV_API_KEY: z.string().trim().optional().default(''),
+  WHATSAPP_ACCESS_TOKEN: z.string().trim().optional().default(''),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().trim().optional().default(''),
+  WHATSAPP_APP_SECRET: z.string().trim().optional().default(''),
+  WHATSAPP_VERIFY_TOKEN: z.string().trim().optional().default(''),
+  WHATSAPP_NUMBER: z.string().trim().optional().default(''),
   GEMINI_API_KEY: z.string().trim().optional().default(''),
   GEMINI_MODEL: z.preprocess(blankAsUnset, z.string().trim().default('gemini-3.5-flash-lite')),
+  GEMINI_TTS_MODEL: z.preprocess(blankAsUnset, z.string().trim().default('gemini-3.8-flash-tts')),
   AGENT_RUNS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(40)),
   ASSISTANT_QUESTIONS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(100)),
+  VOICE_REQUESTS_PER_DAY: z.preprocess(blankAsUnset, z.coerce.number().int().positive().default(200)),
 });
 
 export const env = envSchema.parse(process.env);

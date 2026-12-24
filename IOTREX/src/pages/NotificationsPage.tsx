@@ -4,6 +4,7 @@ import { Bell, CheckCheck, ExternalLink, Mail, MessageSquare, Smartphone } from 
 import { PageHeader } from '@/components/layout/PageHeader';
 import { AreaStateBadge, ClassificationBadge } from '@/components/common/StatusBadge';
 import { EmptyState } from '@/components/common/States';
+import { WhatsAppCard } from '@/components/common/WhatsAppCard';
 import { useFarmContext } from '@/context/FarmContext';
 import type { AreaState } from '@/types/iotrex';
 import { Button } from '@/components/ui/button';
@@ -107,10 +108,12 @@ export function NotificationsPage() {
             <Mail className="h-3.5 w-3.5" /> Email: Not configured
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-1 text-muted-foreground">
-            <MessageSquare className="h-3.5 w-3.5" /> SMS / WhatsApp: Not configured
+            <MessageSquare className="h-3.5 w-3.5" /> SMS: Not configured
           </span>
         </CardContent>
       </Card>
+
+      <WhatsAppCard />
 
       {visibleItems.length === 0 ? (
         <EmptyState

@@ -59,7 +59,8 @@ const REQUEST_TIMEOUT_MS = 45_000;
 const MAX_RATE_LIMIT_RETRIES = 2;
 /** Overload usually passes within half a minute: 2, 4, 8 and 16 seconds of waiting. */
 const MAX_BUSY_RETRIES = 4;
-const MAX_WAIT_MS = 35_000;
+/** The free tier counts requests per minute, so a full minute is the longest useful wait. */
+const MAX_WAIT_MS = 62_000;
 
 export function readUsage(meta: GenerateContentResponse['usageMetadata']): TokenUsage {
   const input = (meta?.promptTokenCount ?? 0) + (meta?.toolUsePromptTokenCount ?? 0);
@@ -90,7 +91,7 @@ export function retryDelayMs(err: unknown, attempt: number): number | null {
   return 2_000 * 2 ** attempt + Math.round(Math.random() * 1_000);
 }
 
-function toModelError(err: unknown): ModelError {
+export function toModelError(err: unknown): ModelError {
   if (err instanceof ApiError) {
     if (err.status === 429) {
       return new ModelError('QUOTA_EXCEEDED', 'The Gemini limit for this project is used up. Try again later.');

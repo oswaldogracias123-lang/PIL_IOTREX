@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { unsoldKg } from '@/lib/records';
 import { loadJson, newId, saveJson } from '@/lib/storage';
 
 export const ACTIVITY_TYPES = [
@@ -40,6 +41,8 @@ export interface FarmActivityRecord {
   quantity: string;
   unit: string;
   cost: number;
+  /** Missing on records saved by older versions. */
+  currency?: string;
   linkedExpenseId: string | null;
   notes: string;
   recordedBy: string;
@@ -114,7 +117,7 @@ interface OperationsStoreState {
 
 interface OperationsContextValue extends OperationsStoreState {
   addActivity: (
-    rec: Omit<FarmActivityRecord, 'id' | 'linkedExpenseId'>,
+    rec: Omit<FarmActivityRecord, 'id' | 'linkedExpenseId' | 'currency'>,
     currency: string,
     createLinkedExpense?: boolean
   ) => void;
@@ -331,11 +334,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
 
   const getRemainingHarvestKg = (harvestId: string) => {
     const harvest = state.harvests.find((h) => h.id === harvestId);
-    if (!harvest) return 0;
-    const sold = state.sales
-      .filter((s) => s.harvestId === harvestId)
-      .reduce((acc, s) => acc + s.quantitySoldKg, 0);
-    return Math.max(0, harvest.quantityKg - sold);
+    return harvest ? unsoldKg(harvest, state.sales) : 0;
   };
 
   const addActivity: OperationsContextValue['addActivity'] = (rec, currency, createLinkedExpense = true) => {
@@ -345,7 +344,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
 
     setState((prev) => ({
       ...prev,
-      activities: [{ ...rec, id: actId, linkedExpenseId: expId }, ...prev.activities],
+      activities: [{ ...rec, id: actId, currency, linkedExpenseId: expId }, ...prev.activities],
       expenses: shouldLink && expId
         ? [
             {

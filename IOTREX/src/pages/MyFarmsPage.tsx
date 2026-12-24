@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import '@/lib/mapWorker';
 import {
   Area,
   Bar,
@@ -52,7 +53,10 @@ import { areaStateLabel, FARMER_MESSAGES, thermalEvidenceLabel } from '@/lib/far
 import { SensorTelemetryCharts } from '@/components/charts/SensorTelemetryCharts';
 import { FarmHardwareNodesPanel } from '@/components/charts/FarmHardwareNodesPanel';
 import { FrostedChartTooltip } from '@/components/charts/FarmCharts';
-import type { AreaState, FarmSection } from '@/types/iotrex';
+import { dateLocale } from '@/lib/languages';
+import { useTranslation } from 'react-i18next';
+import { overallAreaState } from '@/lib/records';
+import type { FarmSection } from '@/types/iotrex';
 
 type MapLayerMode = 'vegetation' | 'thermal' | 'moisture' | 'satellite' | 'sensors';
 
@@ -169,6 +173,7 @@ function getThermalAssessment(weather: FarmWeatherBundle | null, cropName: strin
 }
 
 export function MyFarmsPage() {
+  const { i18n } = useTranslation();
   const { activeFarms, activeFarm, setActiveFarmId, formatArea, sensorMode, tempUnit } = useFarmContext();
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
   const [activeLayer, setActiveLayer] = useState<MapLayerMode>('thermal');
@@ -206,6 +211,8 @@ export function MyFarmsPage() {
   useEffect(() => {
     if (!farm) return;
     let cancelled = false;
+    // The weather of the farm that was open before must not be shown for this one.
+    setWeather((shown) => (shown?.farmId === farm.id ? shown : null));
     fetchFarmWeather(farm.id, farm.centroid[1], farm.centroid[0])
       .then((res) => {
         if (!cancelled) setWeather(res);
@@ -561,7 +568,7 @@ export function MyFarmsPage() {
     const dt = new Date(`${d.date}T00:00:00`);
     const weekday = Number.isNaN(dt.getTime())
       ? d.date.slice(5)
-      : dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
+      : dt.toLocaleDateString(dateLocale(i18n.language), { weekday: 'short', day: 'numeric' });
     return {
       day: weekday,
       fullDate: d.date,
@@ -578,12 +585,7 @@ export function MyFarmsPage() {
   const total7dRainMm = Number(daily7dChart.reduce((sum, d) => sum + d.rainMm, 0).toFixed(1));
   const maxRainDomain = Math.max(10, Math.ceil(Math.max(...daily7dChart.map((d) => d.rainMm), 0) * 1.3));
 
-  const attentionZones = farm.sections.filter((s) => s.areaState === 'ORANGE' || s.areaState === 'RED');
-  const overallState: AreaState = attentionZones.some((z) => z.areaState === 'RED')
-    ? 'RED'
-    : attentionZones.length > 0
-      ? 'ORANGE'
-      : 'GREEN';
+  const overallState = overallAreaState(farm.sections);
 
   return (
     <PageReveal>
@@ -1067,6 +1069,7 @@ export function MyFarmsPage() {
       <FarmHardwareNodesPanel
         farm={farm}
         selectedZoneIndex={selectedZone ? selectedZoneIndex : null}
+        tempUnit={tempUnit}
       />
 
       {/* LIVE 24-HOUR SENSOR & CLIMATE CHARTS */}

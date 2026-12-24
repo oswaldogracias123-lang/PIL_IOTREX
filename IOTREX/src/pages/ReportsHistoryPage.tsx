@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { Activity, BarChart3, Droplets, History } from 'lucide-react';
 import { AnimatedTabs, BlurText, PageReveal } from '@/components/ui/craft';
 import { FarmAnalyticsPage } from '@/pages/FarmAnalyticsPage';
@@ -7,11 +7,15 @@ import { FarmHistoryPage } from '@/pages/FarmHistoryPage';
 import { FarmActivitiesPage } from '@/pages/FarmActivitiesPage';
 import { IrrigationManagementPage } from '@/pages/IrrigationManagementPage';
 
-type ReportsTab = 'analytics' | 'history' | 'activities' | 'irrigation';
+const TABS = ['analytics', 'history', 'activities', 'irrigation'] as const;
+type ReportsTab = (typeof TABS)[number];
 
 export function ReportsHistoryPage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<ReportsTab>('analytics');
+  // Kept in the address, so other pages can open a tab directly.
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find((name) => name === params.get('tab')) ?? 'analytics';
+  const setTab = (next: ReportsTab) => setParams({ tab: next }, { replace: true });
 
   return (
     <PageReveal className="space-y-5">

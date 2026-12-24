@@ -163,7 +163,7 @@ def test_pest_wins_over_a_wrong_leaf_disease(monkeypatch: pytest.MonkeyPatch) ->
     assert (result["is_healthy"], result["pests_detected"]) == (False, ["Mealybug"])
 
 
-def test_disease_is_only_named_when_both_models_see_one() -> None:
+def test_disease_needs_both_models_or_a_sure_detector() -> None:
     corn = _boxes(("Corn leaf blight", 0.76))
     assert crop_doctor_cv._judge(corn, _guess(Healthy_Tomato_Plant=0.31)) is None
     agreed = _guess(**{"Corn_(Maize)_with_Northern_Leaf_Blight": 0.7})
@@ -171,6 +171,17 @@ def test_disease_is_only_named_when_both_models_see_one() -> None:
     assert crop_doctor_cv._judge(_boxes(("Tomato leaf", 0.9)), _guess(Tomato_with_Late_Blight=0.9)) is None
     # Measured on a cropped photo of a healthy plant.
     assert crop_doctor_cv._judge(_boxes(("Tomato leaf", 0.97)), _guess(Tomato_with_Late_Blight=0.68)) == ("Tomato", "Healthy", True, 0.97)
+    # The classifier knows only lab photos, so a sure detector does not wait for it.
+    unknown = _guess(Healthy_Grape_Plant=0.5)
+    assert crop_doctor_cv._judge(_boxes(("Tomato leaf late blight", 0.8)), unknown) == ("Tomato", "Late Blight", False, 0.8)
+    assert crop_doctor_cv._judge(_boxes(("Tomato leaf late blight", 0.7)), unknown) is None
+    assert crop_doctor_cv._judge(_boxes(("Corn leaf blight", 0.8)), unknown) is None
+
+
+def test_unsure_result_shows_the_best_guess_as_a_possibility() -> None:
+    assert crop_doctor_cv._best_guess(_boxes(("Tomato leaf late blight", 0.6))) == ("Tomato", "Possible Late Blight", 0.6)
+    assert crop_doctor_cv._best_guess(_boxes(("Tomato leaf", 0.6))) == ("Tomato", "Not sure", 0.6)
+    assert crop_doctor_cv._best_guess(_boxes(("Tomato leaf late blight", 0.46))) is None
 
 
 @pytest.mark.parametrize(

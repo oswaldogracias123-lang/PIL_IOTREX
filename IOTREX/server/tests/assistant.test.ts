@@ -51,7 +51,7 @@ describe('POST /assistant/ask', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ reply: 'You spent 600 rupees.', language: 'en', open_page: 'expenses' });
     expect(log[0].contents[0].parts![0].text).toContain('Farmer: What did labour cost?');
-    expect(JSON.stringify(log[1].contents)).toContain('"recorded_expenses":600');
+    expect(JSON.stringify(log[1].contents)).toContain('recorded_expenses: 600');
   });
 
   it('offers no farm tools when there is no farm', async () => {

@@ -5,7 +5,9 @@ import { MetricCard } from '@/components/common/MetricCard';
 import { ClassificationBadge } from '@/components/common/StatusBadge';
 import { EmptyState } from '@/components/common/States';
 import { ConfirmationDialog } from '@/components/common/ConfirmationDialog';
+import { OtherCurrencyNote } from '@/components/common/OtherCurrencyNote';
 import { localDateString } from '@/lib/date';
+import { inCurrency } from '@/lib/records';
 import { useFarmContext } from '@/context/FarmContext';
 import {
   EXPENSE_CATEGORIES,
@@ -16,7 +18,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { BOTANICAL_PALETTE, BotanicalDonutChart, PeakSplineAreaChart } from '@/components/charts/FarmCharts';
+import { BotanicalDonutChart, PeakSplineAreaChart } from '@/components/charts/FarmCharts';
+import { BOTANICAL_PALETTE } from '@/components/charts/Gauges';
 import { SpotlightCard } from '@/components/ui/craft';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
@@ -63,10 +66,11 @@ export function ExpenseManagementPage() {
       });
   }, [expenses, activeFarm?.id, search, catFilter]);
 
-  const totalSpent = farmExpenses.reduce((acc, e) => acc + e.amount, 0);
+  const countedExpenses = useMemo(() => inCurrency(farmExpenses, currency), [farmExpenses, currency]);
+  const totalSpent = countedExpenses.reduce((acc, e) => acc + e.amount, 0);
   const topCategory = useMemo(() => {
     const map = new Map<string, number>();
-    farmExpenses.forEach((e) => map.set(e.category, (map.get(e.category) ?? 0) + e.amount));
+    countedExpenses.forEach((e) => map.set(e.category, (map.get(e.category) ?? 0) + e.amount));
     let best = '—';
     let max = 0;
     map.forEach((val, key) => {
@@ -76,7 +80,7 @@ export function ExpenseManagementPage() {
       }
     });
     return best;
-  }, [farmExpenses]);
+  }, [countedExpenses]);
 
   const handleSave = (e: FormEvent) => {
     e.preventDefault();
@@ -119,21 +123,21 @@ export function ExpenseManagementPage() {
 
   const categoryChartData = useMemo(() => {
     const map = new Map<string, number>();
-    farmExpenses.forEach((e) => map.set(e.category, (map.get(e.category) ?? 0) + e.amount));
+    countedExpenses.forEach((e) => map.set(e.category, (map.get(e.category) ?? 0) + e.amount));
     return Array.from(map.entries()).map(([name, value], idx) => ({
       name,
       value,
       color: BOTANICAL_PALETTE[idx % BOTANICAL_PALETTE.length],
     }));
-  }, [farmExpenses]);
+  }, [countedExpenses]);
 
   const spendTimelineData = useMemo(() => {
     const map = new Map<string, number>();
-    farmExpenses.forEach((e) => map.set(e.date, (map.get(e.date) ?? 0) + e.amount));
+    countedExpenses.forEach((e) => map.set(e.date, (map.get(e.date) ?? 0) + e.amount));
     return Array.from(map.entries())
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, amount]) => ({ date: date.slice(5), amount }));
-  }, [farmExpenses]);
+  }, [countedExpenses]);
 
   return (
     <div className="space-y-6">
@@ -174,6 +178,8 @@ export function ExpenseManagementPage() {
           icon={Coins}
         />
       </div>
+
+      <OtherCurrencyNote count={farmExpenses.length - countedExpenses.length} />
 
       {/* Live Expense Charts Row (Soilless Donut + FarmVista Spline) */}
       <div className="grid gap-5 lg:grid-cols-12">
@@ -334,7 +340,8 @@ export function ExpenseManagementPage() {
                 <label className="font-medium">Amount ({currency}) *</label>
                 <Input
                   type="number"
-                  min={1}
+                  min={0.01}
+                  step="any"
                   required
                   value={formState.amount}
                   onChange={(e) => setFormState((s) => ({ ...s, amount: e.target.value }))}
@@ -347,6 +354,7 @@ export function ExpenseManagementPage() {
                 <label className="font-medium">Date *</label>
                 <Input
                   type="date"
+                  required
                   value={formState.date}
                   onChange={(e) => setFormState((s) => ({ ...s, date: e.target.value }))}
                 />

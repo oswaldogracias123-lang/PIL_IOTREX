@@ -2,10 +2,10 @@ import { ApiError } from '@google/genai';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import { applySafetyRules, runFarmCheck } from '../src/modules/agents/core.js';
+import { addMissedWatering, applySafetyRules, completeActions, missingData, runFarmCheck } from '../src/modules/agents/core.js';
 import { ModelError, readUsage, retryDelayMs, type AgentModel, type ModelRequest } from '../src/modules/agents/model.js';
 import { runRequestSchema, type FarmSnapshot } from '../src/modules/agents/schemas.js';
-import { farmTools } from '../src/modules/agents/tools.js';
+import { compact, decideWatering, farmTools } from '../src/modules/agents/tools.js';
 import type { RunEvent } from '../src/modules/agents/trace.js';
 
 vi.mock('../src/lib/supabase.js', async (original) => ({
@@ -52,9 +52,9 @@ const farm: FarmSnapshot = {
   crop_scan: null,
 };
 
-const finding = { summary: 'ok', risk_level: 'low', evidence: [], recommendation: 'wait', missing_data: [] };
+const finding = { summary: 'ok', risk_level: 'low', evidence: [], recommendation: 'wait' };
 const report = {
-  headline: 'Water Z1', summary: 's', overall_risk: 'medium', conflicts_resolved: [], missing_data: [],
+  headline: 'Water Z1', summary: 's', overall_risk: 'medium', conflicts_resolved: [],
   actions: [{ title: 'Water Z1', reason: 'dry', priority: 'high', kind: 'schedule_irrigation', zone: 'Z1', date: '2026-12-23', duration_minutes: 30 }],
 };
 const ALL_STEPS = ['weather', 'crop_case', 'water', 'finance'].map((agent) => ({ agent, task: `check ${agent}` }));
@@ -70,7 +70,6 @@ function fakeModel(answer: (r: ModelRequest) => Call[] | undefined = () => undef
     if (lastTool(r) === 'submit_plan') return [{ name: 'submit_plan', args: { goal: 'g', steps: ALL_STEPS } }];
     if (lastTool(r) === 'submit_review') return [{ name: 'submit_review', args: { report } }];
     if (lastTool(r) === 'submit_report') return [{ name: 'submit_report', args: report }];
-    if (r.contents.length === 1) return r.tools.slice(0, -1).map((t) => ({ name: t.name, args: { zone: 'Z1' } }));
     return [{ name: 'submit_finding', args: finding }];
   };
   return {
@@ -83,9 +82,9 @@ function fakeModel(answer: (r: ModelRequest) => Call[] | undefined = () => undef
   };
 }
 
-async function run(model: AgentModel, signal = new AbortController().signal) {
+async function run(model: AgentModel, question = '') {
   const events: RunEvent[] = [];
-  await runFarmCheck({ question: '', language: 'en', farm }, model, (e) => events.push(e), signal);
+  await runFarmCheck({ question, language: 'en', farm }, model, (e) => events.push(e), new AbortController().signal);
   const all = <T extends RunEvent['type']>(type: T) => events.filter((e): e is Extract<RunEvent, { type: T }> => e.type === type);
   return { events, all };
 }
@@ -93,22 +92,38 @@ async function run(model: AgentModel, signal = new AbortController().signal) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('farm check run', () => {
-  it('plans, runs four agents, reports, and totals the tokens', async () => {
+  it('runs a full check with one request per agent and one for the report', async () => {
     const { events, all } = await run(fakeModel());
     expect(all('agent_done').map((e) => e.agent).sort()).toEqual(['crop_case', 'finance', 'water', 'weather']);
     expect(all('agent_done').at(-1)!.agent).toBe('water');
-    expect(all('call')).toHaveLength(10);
-    expect(all('finished')[0].totals).toMatchObject({ calls: 10, input_tokens: 1000, output_tokens: 200, thinking_tokens: 50, total_tokens: 1250 });
+    expect(all('plan')[0].plan.steps).toHaveLength(4);
+    expect(all('call')).toHaveLength(5);
+    expect(all('finished')[0].totals).toMatchObject({ calls: 5, input_tokens: 500, output_tokens: 100, thinking_tokens: 25, total_tokens: 625 });
     expect(all('report')[0].report.actions[0]).toMatchObject({ kind: 'schedule_irrigation', duration_minutes: 30, safety_note: null });
+    expect(all('tool')).toHaveLength(9);
     expect(all('tool').every((t) => t.ok)).toBe(true);
     expect(events.at(-1)!.type).toBe('finished');
   });
 
-  it('gives the water agent what the other agents found', async () => {
+  it('gives each agent its own data, and the water agent what the weather agent found', async () => {
     const log: ModelRequest[] = [];
     await run(fakeModel(undefined, log));
-    const water = log.find((r) => nameOf(r) === 'Water Agent')!;
-    expect(water.contents[0].parts![0].text).toContain('Weather Agent (weather)');
+    const promptOf = (name: string) => log.find((r) => nameOf(r) === name)!.contents[0].parts![0].text!;
+    expect(promptOf('Water Agent')).toContain('Weather Agent (weather)');
+    expect(promptOf('Water Agent')).not.toContain('Finance Agent');
+    expect(promptOf('Water Agent')).toContain('skip scheduled');
+    expect(promptOf('Finance Agent')).toContain('profit_so_far: 900');
+    expect(promptOf('Finance Agent')).not.toContain('humidity');
+  });
+
+  it('carries on when a reading fails, and tells the agent', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(farmTools.mandi, 'run').mockRejectedValue(new Error('down'));
+    const log: ModelRequest[] = [];
+    const { all } = await run(fakeModel(undefined, log));
+    expect(all('tool').filter((e) => !e.ok).map((e) => e.tool)).toEqual(['get_mandi_prices']);
+    expect(log.find((r) => nameOf(r) === 'Finance Agent')!.contents[0].parts![0].text).toContain('get_mandi_prices: could not be read');
+    expect(all('report')[0].report.partial).toBe(false);
   });
 
   it('runs only the agents that were planned', async () => {
@@ -117,10 +132,11 @@ describe('farm check run', () => {
         lastTool(r) === 'submit_plan'
           ? [{ name: 'submit_plan', args: { goal: 'g', steps: [{ agent: 'finance', task: 'money' }] } }]
           : undefined
-      )
+      ),
+      'How much did I earn?'
     );
     expect(all('agent_started').map((e) => e.agent)).toEqual(['finance']);
-    expect(all('call')).toHaveLength(4);
+    expect(all('call')).toHaveLength(3);
   });
 
   it('asks one follow-up question and then writes the report', async () => {
@@ -141,10 +157,24 @@ describe('farm check run', () => {
     const { all } = await run(
       fakeModel((r) =>
         lastTool(r) === 'submit_plan' && tries++ === 0 ? [{ name: 'submit_plan', args: { goal: 'g', steps: [{ agent: 'drone', task: 'x' }] } }] : undefined
-      )
+      ),
+      'Will it rain?'
     );
     expect(tries).toBe(2);
     expect(all('report')).toHaveLength(1);
+  });
+
+  it('asks once for a correction when a text leaves out a zone that needs water', async () => {
+    const dry = { ...farm, weather: null, irrigations: [{ zone: 'Z1', date: '2026-12-10', duration_minutes: 40, water_liters: 0, cost: 0, status: 'completed' as const }] };
+    const log: ModelRequest[] = [];
+    const events: RunEvent[] = [];
+    // This model never learns, and the farmer must still get the report with the watering in it.
+    const forgetful = { ...report, headline: 'All fine', actions: [] };
+    await runFarmCheck({ question: '', language: 'en', farm: dry }, fakeModel((r) => (lastTool(r) === 'submit_review' ? [{ name: 'submit_review', args: { report: forgetful } }] : undefined), log), (e) => events.push(e), new AbortController().signal);
+    expect(log.filter((r) => nameOf(r) === 'Water Agent')).toHaveLength(2);
+    expect(JSON.stringify(log.at(-1)!.contents)).toContain('You left out Z1, which must be watered today for 40 minutes');
+    const last = events.find((e) => e.type === 'report')!;
+    expect(last.report).toMatchObject({ partial: false, actions: [{ title: 'Water Z1 for 40 minutes', kind: 'schedule_irrigation' }] });
   });
 
   it('still reports when one agent never finishes, and names it', async () => {
@@ -210,13 +240,63 @@ describe('safety rules', () => {
   });
 });
 
+describe('watering decisions', () => {
+  const dry = farm.weather!.daily.map((d) => ({ ...d, rain_mm: 0 }));
+  const log = (...daysAgo: number[]) =>
+    daysAgo.map((n) => ({ zone: 'Z1', date: new Date(Date.parse(farm.today) - n * 86_400_000).toISOString().slice(0, 10), duration_minutes: 40, water_liters: 0, cost: 0, status: 'completed' as const }));
+  const booked = { zone: 'Z1', date: '2026-12-23', duration_minutes: 20, water_liters: 0, cost: 0, status: 'scheduled' as const };
+  const decide = (irrigations: FarmSnapshot['irrigations'], daily = farm.weather!.daily) =>
+    decideWatering({ ...farm, irrigations, weather: { ...farm.weather!, daily } })[0];
+
+  it('weighs the days since watering, the usual rhythm and the rain', () => {
+    expect(decide(log(3), dry).decision).toBe('not_due');
+    expect(decide(log(5, 9), dry)).toMatchObject({ decision: 'water_now', minutes: 40 });
+    expect(decide(log(5, 9)).decision).toBe('wait_for_rain');
+    expect(decide(log(12, 16))).toMatchObject({ decision: 'water_now', minutes: 20 });
+    expect(decide(log(12), [{ ...farm.weather!.daily[1], date: '2026-12-23' }]).decision).toBe('wait_for_rain');
+    expect(decide([]).decision).toBe('check_by_hand');
+    expect(decide([...log(5, 9), booked], dry).decision).toBe('already_scheduled');
+    expect(decide([...log(5, 9), booked]).decision).toBe('skip_scheduled');
+    expect(decideWatering({ ...farm, weather: null, irrigations: log(12) })[0].decision).toBe('water_now');
+  });
+
+  it('adds a watering that Core forgot, in the language of the farmer, but never a fourth action', () => {
+    const due = { ...farm, irrigations: log(12) };
+    const advice = { title: 'Sell', reason: 'r', priority: 'low' as const, kind: 'advice' as const };
+    const added = addMissedWatering([advice], due, 'mr');
+    expect(added[1]).toMatchObject({ title: 'Z1 ला 20 मिनिटे पाणी द्या', kind: 'schedule_irrigation', zone: 'Z1', duration_minutes: 20 });
+    expect(addMissedWatering(added, due, 'mr')).toHaveLength(2);
+    const full = addMissedWatering([advice, { ...advice, priority: 'high' }, advice], due, 'en');
+    expect(full.map((a) => [a.kind, a.priority])).toEqual([['advice', 'high'], ['advice', 'low'], ['schedule_irrigation', 'medium']]);
+    expect(addMissedWatering([], farm, 'en')[0]).toMatchObject({ title: 'Cancel the watering of Z1 on 2026-12-25', kind: 'advice' });
+  });
+
+  it('names only data that is really missing for the agents that ran', () => {
+    expect(missingData(farm, ['weather', 'crop_case', 'water', 'finance'], 'en')).toEqual(['A clear leaf photo in Crop Doctor', 'A soil test report from the last 2 years']);
+    expect(missingData({ ...farm, weather: null, irrigations: [], expenses: [], sales: [] }, ['water', 'finance'], 'en')).toEqual([
+      'The weather forecast could not be loaded.', 'The past waterings of Z1', 'Your expenses and sales',
+    ]);
+    expect(missingData(farm, ['finance'], 'hi')).toEqual([]);
+  });
+
+  it('fills in the zone and the minutes, and blocks watering while the zone waits for rain', () => {
+    const action = { title: 'Water Z1', reason: 'long ago', priority: 'high' as const, kind: 'schedule_irrigation' as const, date: farm.today };
+    expect(completeActions([action], { ...farm, irrigations: log(12) })[0]).toMatchObject({ zone: 'Z1', duration_minutes: 20 });
+    expect(completeActions([{ ...action, kind: 'field_task', title: 'Z1 मधील पानांची तपासणी करा' }], farm)[0]).toMatchObject({ zone: 'Z1', task_type: 'Crop inspection' });
+    expect(applySafetyRules([{ ...action, zone: 'Z1', duration_minutes: 30 }], { ...farm, irrigations: log(5, 9) })[0].safety_note).toBe('RAIN_EXPECTED');
+  });
+});
+
 describe('tools and Gemini details', () => {
+  it('writes data as short tables without empty values', () => {
+    expect(compact({ note: null, days: [{ a: 1, b: 'x|y' }, { a: 2, b: null }], total: { sum: 3, none: '' } })).toBe('days:\na|b\n1|x y\n2|-\ntotal: sum 3');
+  });
+
   it('reads the farm numbers correctly', () => {
-    expect(farmTools.finance.run(farm, {})).toMatchObject({ profit_so_far: 900, average_sale_price_per_kg: 25 });
-    const water = farmTools.irrigation.run(farm, {}) as { zones: Array<{ days_since_last_watering: number | null }> };
-    expect(water.zones.map((z) => z.days_since_last_watering)).toEqual([12, null]);
-    expect(farmTools.risk.run(farm, { zone: 'Z1' })).toMatchObject({ risk_level: 'HIGH' });
-    expect(() => farmTools.risk.run(farm, { zone: 'Z7' })).toThrow(/Valid zones: Z1, Z2/);
+    expect(farmTools.finance.run(farm)).toMatchObject({ profit_so_far: 900, average_sale_price_per_kg: 25 });
+    expect(farmTools.risk.run(farm)).toMatchObject({ risk_rules: [{ zone: 'Z1', risk: 'HIGH' }, { zone: 'Z2', crop: 'none recorded' }] });
+    // Codes of the rule engine once ended up in the farmer's report.
+    expect(compact(farmTools.risk.run(farm))).not.toMatch(/CLOUD|tier|satellite|score/i);
   });
 
   it('counts thinking tokens separately from output', () => {
@@ -228,6 +308,8 @@ describe('tools and Gemini details', () => {
   it('waits for a per-minute limit but not for a daily one', () => {
     const limit = (message: string) => new ApiError({ status: 429, message });
     expect(retryDelayMs(limit('{"retryDelay": "7s"}'), 0)).toBe(7500);
+    expect(retryDelayMs(limit('{"retryDelay": "55s"}'), 0)).toBe(55_500);
+    expect(retryDelayMs(limit('{"retryDelay": "300s"}'), 0)).toBeNull();
     expect(retryDelayMs(limit('GenerateRequestsPerDayPerProjectPerModel "retryDelay":"7s"'), 0)).toBeNull();
     expect(retryDelayMs(new ApiError({ status: 400, message: 'bad' }), 0)).toBeNull();
   });

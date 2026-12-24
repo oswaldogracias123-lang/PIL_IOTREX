@@ -1,6 +1,7 @@
 import type { ExpenseRecord, FarmActivityRecord, HarvestRecord, IrrigationRecord, SaleRecord } from '@/context/OperationsContext';
 import { API_BASE } from '@/lib/apiClient';
 import { localDateString } from '@/lib/date';
+import { unsoldKg } from '@/lib/records';
 import { loadJson } from '@/lib/storage';
 import type { FarmWeatherBundle } from '@/services/weatherService';
 import type { FarmSummary } from '@/types/iotrex';
@@ -273,7 +274,7 @@ export function buildFarmSnapshot(farm: FarmSummary, records: FarmRecords, weath
         date: h.harvestDate,
         crop_name: cropName(h.cropName),
         quantity_kg: h.quantityKg,
-        unsold_kg: Math.max(0, h.quantityKg - records.sales.filter((s) => s.harvestId === h.id).reduce((acc, s) => acc + s.quantitySoldKg, 0)),
+        unsold_kg: unsoldKg(h, records.sales),
       })),
     sales: own(records.sales)
       .filter((s) => isDate(s.saleDate) && s.currency === currency)

@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { localDateString } from '@/lib/date';
 import { useFarmContext } from '@/context/FarmContext';
+import { LANG_CODES, languageLabel } from '@/lib/languages';
 import type { AreaUnit, TempUnit } from '@/types/iotrex';
 
 export function SettingsPage() {
@@ -69,9 +70,9 @@ export function SettingsPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="en">English</SelectItem>
-                  <SelectItem value="hi">हिन्दी (Hindi)</SelectItem>
-                  <SelectItem value="mr">मराठी (Marathi)</SelectItem>
+                  {LANG_CODES.map((code) => (
+                    <SelectItem key={code} value={code} translate="no">{languageLabel(code)}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

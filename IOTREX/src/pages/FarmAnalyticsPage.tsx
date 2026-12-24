@@ -1,16 +1,13 @@
 import { useMemo } from 'react';
 import { BarChart3, Download, Droplets, PieChart as PieIcon, TrendingUp } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { OtherCurrencyNote } from '@/components/common/OtherCurrencyNote';
 import { useFarmContext } from '@/context/FarmContext';
 import { exportRowsToCsv, useOperations } from '@/context/OperationsContext';
-import {
-  BOTANICAL_PALETTE,
-  BotanicalDonutChart,
-  DualWaveAreaChart,
-  PeakSplineAreaChart,
-  SliderProgressBar,
-} from '@/components/charts/FarmCharts';
+import { BotanicalDonutChart, DualWaveAreaChart, PeakSplineAreaChart } from '@/components/charts/FarmCharts';
+import { BOTANICAL_PALETTE, SliderProgressBar } from '@/components/charts/Gauges';
 import { Button } from '@/components/ui/button';
+import { inCurrency } from '@/lib/records';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AuroraBackground, CountUpNumber, GlowingMetricCard, SpotlightCard } from '@/components/ui/craft';
 
@@ -19,13 +16,14 @@ export function FarmAnalyticsPage() {
   const { expenses, sales, irrigations, activities, harvests } = useOperations();
 
   const farmExpenses = useMemo(
-    () => expenses.filter((e) => e.farmId === activeFarm?.id),
-    [expenses, activeFarm?.id]
+    () => inCurrency(expenses.filter((e) => e.farmId === activeFarm?.id), currency),
+    [expenses, activeFarm?.id, currency]
   );
   const farmSales = useMemo(
-    () => sales.filter((s) => s.farmId === activeFarm?.id),
-    [sales, activeFarm?.id]
+    () => inCurrency(sales.filter((s) => s.farmId === activeFarm?.id), currency),
+    [sales, activeFarm?.id, currency]
   );
+  const notCounted = [...expenses, ...sales].filter((r) => r.farmId === activeFarm?.id && r.currency !== currency).length;
   const farmIrrigations = useMemo(
     () => irrigations.filter((i) => i.farmId === activeFarm?.id && i.status === 'completed'),
     [irrigations, activeFarm?.id]
@@ -109,6 +107,8 @@ export function FarmAnalyticsPage() {
           </Button>
         }
       />
+
+      <OtherCurrencyNote count={notCounted} />
 
       {/* Executive Animated KPI Strip */}
       <div className="relative overflow-hidden rounded-3xl border border-emerald-900/20 bg-gradient-to-br from-[#0d351d] via-[#14532d] to-[#166534] p-5 text-white shadow-md">

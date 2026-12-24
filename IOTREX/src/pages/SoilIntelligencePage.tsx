@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { CheckCircle2, FileUp, FlaskConical, ShieldCheck, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ClassificationBadge } from '@/components/common/StatusBadge';
-import { DataFreshness } from '@/components/common/DataFreshness';
 import { UncertaintyBanner } from '@/components/common/UncertaintyBanner';
 import { EmptyState } from '@/components/common/States';
 import { localDateString } from '@/lib/date';
+import { isInRange, readSoilReport, SOIL_PARAMS, type SoilParamEntry } from '@/lib/soilReader';
 import { loadJson, newId, saveJson } from '@/lib/storage';
 import { useFarmContext } from '@/context/FarmContext';
 import { Button } from '@/components/ui/button';
@@ -14,16 +14,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { RuledNutrientBar, SpectrumMeter, SpotlightCard } from '@/components/ui/craft';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-
-interface SoilParamEntry {
-  code: string;
-  label: string;
-  value: string;
-  unit: string;
-  refRange: string;
-  minRef: number;
-  maxRef: number;
-}
 
 interface SoilReportRecord {
   id: string;
@@ -42,21 +32,6 @@ interface SoilReportRecord {
 
 const SOIL_STORAGE_KEY = 'iofarms_soil_reports_v1';
 
-const DEFAULT_12_PARAMS: SoilParamEntry[] = [
-  { code: 'N', label: 'Nitrogen (N)', value: '', unit: 'kg/ha', refRange: '280 – 560 kg/ha', minRef: 280, maxRef: 560 },
-  { code: 'P', label: 'Phosphorus (P)', value: '', unit: 'kg/ha', refRange: '11 – 25 kg/ha', minRef: 11, maxRef: 25 },
-  { code: 'K', label: 'Potassium (K)', value: '', unit: 'kg/ha', refRange: '120 – 280 kg/ha', minRef: 120, maxRef: 280 },
-  { code: 'pH', label: 'Soil pH', value: '', unit: 'pH', refRange: '6.0 – 7.5 pH', minRef: 6.0, maxRef: 7.5 },
-  { code: 'EC', label: 'Electrical Conductivity (EC)', value: '', unit: 'dS/m', refRange: '0.0 – 1.0 dS/m', minRef: 0, maxRef: 1.0 },
-  { code: 'OC', label: 'Organic Carbon (OC)', value: '', unit: '%', refRange: '0.50 – 0.75 %', minRef: 0.5, maxRef: 0.75 },
-  { code: 'S', label: 'Sulphur (S)', value: '', unit: 'ppm', refRange: '10 – 20 ppm', minRef: 10, maxRef: 20 },
-  { code: 'Zn', label: 'Zinc (Zn)', value: '', unit: 'ppm', refRange: '0.6 – 1.2 ppm', minRef: 0.6, maxRef: 1.2 },
-  { code: 'Fe', label: 'Iron (Fe)', value: '', unit: 'ppm', refRange: '4.5 – 9.0 ppm', minRef: 4.5, maxRef: 9.0 },
-  { code: 'B', label: 'Boron (B)', value: '', unit: 'ppm', refRange: '0.5 – 1.0 ppm', minRef: 0.5, maxRef: 1.0 },
-  { code: 'Cu', label: 'Copper (Cu)', value: '', unit: 'ppm', refRange: '0.2 – 0.5 ppm', minRef: 0.2, maxRef: 0.5 },
-  { code: 'Mn', label: 'Manganese (Mn)', value: '', unit: 'ppm', refRange: '2.0 – 4.0 ppm', minRef: 2.0, maxRef: 4.0 },
-];
-
 const loadSoilReports = () =>
   loadJson(SOIL_STORAGE_KEY, (value: unknown): value is SoilReportRecord[] => Array.isArray(value), []);
 
@@ -72,7 +47,13 @@ export function SoilIntelligencePage() {
   const [testingMethod, setTestingMethod] = useState('Standard Soil Health Card Lab');
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [params, setParams] = useState<SoilParamEntry[]>(DEFAULT_12_PARAMS);
+  const [params, setParams] = useState<SoilParamEntry[]>(SOIL_PARAMS);
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => requestRef.current?.abort(), []);
 
   useEffect(() => {
     saveJson(SOIL_STORAGE_KEY, reports);
@@ -83,9 +64,13 @@ export function SoilIntelligencePage() {
     [reports, activeFarm?.id]
   );
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    // A slow answer for the previous file must not fill in the form for the new one.
+    requestRef.current?.abort();
+    setReading(false);
+    setReadNote(null);
     const allowed = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
     if (!allowed.includes(file.type)) {
       setFileError('Only PDF, JPG, JPEG, or PNG laboratory reports are accepted.');
@@ -99,6 +84,24 @@ export function SoilIntelligencePage() {
     }
     setFileError(null);
     setSelectedFile(file.name);
+    const request = new AbortController();
+    requestRef.current = request;
+    setReading(true);
+    const result = await readSoilReport(file, request.signal);
+    if (request.signal.aborted) return;
+    setReading(false);
+    if ('problem' in result) {
+      setReadNote(
+        result.problem === 'unreadable'
+          ? 'This file could not be read. Type the values in below.'
+          : 'The report reader is not available right now. Type the values in below.'
+      );
+    } else if (result.count === 0) {
+      setReadNote('No soil values were found in this file. Type them in below.');
+    } else {
+      setParams(result.params);
+      setReadNote(`Values read from the file: ${result.count} of 12. Check each one, and enter the sampling date and laboratory yourself.`);
+    }
   };
 
   const handleSaveDraftForVerification = (e: FormEvent) => {
@@ -113,11 +116,12 @@ export function SoilIntelligencePage() {
     const rec: SoilReportRecord = {
       id: newId('soil'),
       farmId: activeFarm.id,
-      sectionName: sectionName || activeFarm.sections[0]?.name || 'Section Sample',
+      // The chosen section may belong to a farm that was open before.
+      sectionName: activeFarm.sections.find((s) => s.name === sectionName)?.name ?? activeFarm.sections[0]?.name ?? 'Section Sample',
       sampleCode: sampleCode.trim() || 'SMP-01',
       samplingDate,
       depthCm,
-      labName: labName.trim() || 'State Agricultural Soil Lab',
+      labName: labName.trim() || 'Not specified',
       testingMethod,
       fileName: selectedFile,
       verificationStatus: 'awaiting_verification',
@@ -125,8 +129,10 @@ export function SoilIntelligencePage() {
       parameters: filled,
     };
     setReports((prev) => [rec, ...prev]);
-    setParams(DEFAULT_12_PARAMS);
+    setParams(SOIL_PARAMS);
     setSelectedFile(null);
+    setReadNote(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const verifyReport = (id: string) => {
@@ -153,11 +159,6 @@ export function SoilIntelligencePage() {
           <>
             <ClassificationBadge classification="REAL" label="VERIFICATION WORKFLOW" />
             <ClassificationBadge classification="PLANNED" label="PADDLEOCR WORKER · PHASE 7" />
-            <DataFreshness
-              source="Soil Report"
-              status={farmReports.length > 0 ? 'updated' : 'insufficient_data'}
-              detail={farmReports.length > 0 ? `${farmReports.length} sample(s)` : 'Not uploaded'}
-            />
           </>
         }
       />
@@ -200,17 +201,17 @@ export function SoilIntelligencePage() {
                 <RuledNutrientBar
                   label="Nitrogen (N)"
                   valueText={nVal.num !== null ? `${nVal.num} ${nVal.p?.unit ?? 'kg/ha'}` : 'Not recorded'}
-                  percent={nVal.num !== null ? Math.min(100, Math.round((nVal.num / 560) * 100)) : null}
+                  percent={nVal.num !== null && nVal.p && isInRange(nVal.p) !== null ? Math.min(100, Math.round((nVal.num / 560) * 100)) : null}
                 />
                 <RuledNutrientBar
                   label="Phosphorus (P)"
                   valueText={pVal.num !== null ? `${pVal.num} ${pVal.p?.unit ?? 'kg/ha'}` : 'Not recorded'}
-                  percent={pVal.num !== null ? Math.min(100, Math.round((pVal.num / 25) * 100)) : null}
+                  percent={pVal.num !== null && pVal.p && isInRange(pVal.p) !== null ? Math.min(100, Math.round((pVal.num / 25) * 100)) : null}
                 />
                 <RuledNutrientBar
                   label="Potassium (K)"
                   valueText={kVal.num !== null ? `${kVal.num} ${kVal.p?.unit ?? 'kg/ha'}` : 'Not recorded'}
-                  percent={kVal.num !== null ? Math.min(100, Math.round((kVal.num / 280) * 100)) : null}
+                  percent={kVal.num !== null && kVal.p && isInRange(kVal.p) !== null ? Math.min(100, Math.round((kVal.num / 280) * 100)) : null}
                 />
               </div>
             </div>
@@ -261,7 +262,12 @@ export function SoilIntelligencePage() {
               <div className="rounded-lg border border-dashed border-border bg-muted/40 p-3">
                 <label className="block font-medium mb-1">Laboratory Report File (PDF / JPG / PNG, max 10 MB)</label>
                 <input
+                  ref={fileInputRef}
                   type="file"
+                  // Allows choosing the same file again.
+                  onClick={(e) => {
+                    e.currentTarget.value = '';
+                  }}
                   accept=".pdf,.jpg,.jpeg,.png"
                   onChange={handleFileChange}
                   className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-card file:px-3 file:py-1.5 file:text-xs file:font-medium"
@@ -269,6 +275,9 @@ export function SoilIntelligencePage() {
                 {selectedFile ? (
                   <p className="mt-1.5 font-mono text-[11px] text-primary">Attached: {selectedFile}</p>
                 ) : null}
+                <p role="status" className="mt-1.5 text-[11px] text-foreground empty:hidden">
+                  {reading ? 'Reading the values from your report…' : readNote}
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -296,7 +305,7 @@ export function SoilIntelligencePage() {
               <div className="grid grid-cols-3 gap-2">
                 <div className="space-y-1">
                   <label className="font-medium">Sampling Date</label>
-                  <Input type="date" value={samplingDate} onChange={(e) => setSamplingDate(e.target.value)} />
+                  <Input type="date" required value={samplingDate} onChange={(e) => setSamplingDate(e.target.value)} />
                 </div>
                 <div className="space-y-1">
                   <label className="font-medium">Depth</label>
@@ -348,7 +357,7 @@ export function SoilIntelligencePage() {
 
               {fileError ? <p className="font-medium text-destructive">{fileError}</p> : null}
 
-              <Button type="submit" className="w-full">
+              <Button type="submit" className="w-full" disabled={reading}>
                 Stage Soil Report for Farmer Verification
               </Button>
             </form>
@@ -404,8 +413,7 @@ export function SoilIntelligencePage() {
                 <CardContent className="space-y-3 text-xs">
                   <div className="grid grid-cols-2 gap-2">
                     {rep.parameters.map((p) => {
-                      const num = Number(p.value);
-                      const inRange = num >= p.minRef && num <= p.maxRef;
+                      const inRange = isInRange(p);
                       return (
                         <div key={p.code} className="rounded-lg border border-border/70 bg-background p-2">
                           <div className="flex items-center justify-between">
@@ -417,7 +425,7 @@ export function SoilIntelligencePage() {
                           <div className="mt-1 flex items-center justify-between text-[11px]">
                             <span className="text-muted-foreground">Ref: {p.refRange}</span>
                             <span className={inRange ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
-                              {inRange ? 'Within ref' : 'Outside ref'}
+                              {inRange === null ? 'Different unit' : inRange ? 'Within ref' : 'Outside ref'}
                             </span>
                           </div>
                         </div>

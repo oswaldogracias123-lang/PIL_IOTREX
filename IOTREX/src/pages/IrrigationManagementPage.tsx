@@ -33,6 +33,8 @@ export function IrrigationManagementPage() {
   useEffect(() => {
     if (!activeFarm) return;
     let cancelled = false;
+    // The weather of the farm that was open before must not be shown for this one.
+    setWeather((shown) => (shown?.farmId === activeFarm.id ? shown : null));
     fetchFarmWeather(activeFarm.id, activeFarm.centroid[1], activeFarm.centroid[0])
       .then((res) => {
         if (!cancelled) setWeather(res);
@@ -302,6 +304,7 @@ export function IrrigationManagementPage() {
                 <label className="font-medium">Date</label>
                 <Input
                   type="date"
+                  required
                   value={formState.date}
                   onChange={(e) => setFormState((s) => ({ ...s, date: e.target.value }))}
                 />
@@ -330,6 +333,7 @@ export function IrrigationManagementPage() {
                 <Input
                   type="number"
                   min={0}
+                  step="any"
                   value={formState.waterLiters}
                   onChange={(e) => setFormState((s) => ({ ...s, waterLiters: e.target.value }))}
                 />

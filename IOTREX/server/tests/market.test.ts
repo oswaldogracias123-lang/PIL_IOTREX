@@ -109,9 +109,9 @@ describe('Finance Agent price tool', () => {
       const isTomato = new URL(url).searchParams.get('filters[commodity]') === 'Tomato';
       return new Response(JSON.stringify({ records: isTomato ? [row(), row({ market: 'Lasalgaon', modal_price: '1800' })] : [] }));
     }));
-    const result = await farmTools.mandi.run(farm, {});
+    const result = await farmTools.mandi.run(farm);
     expect(result).toMatchObject({
-      prices: [
+      mandi_prices: [
         { crop: 'Tomato', date: '2026-12-23', age_days: 1, mandis_reporting: 2, usual_price_per_kg: 16.5, lowest_price_per_kg: 10, highest_price_per_kg: 20 },
         { crop: 'Onion', available: false },
       ],
@@ -121,6 +121,6 @@ describe('Finance Agent price tool', () => {
 
   it('tells the agent when prices are not available', async () => {
     key.value = '';
-    expect(await farmTools.mandi.run(farm, {})).toMatchObject({ prices: [{ available: false }, { available: false }] });
+    expect(await farmTools.mandi.run(farm)).toMatchObject({ mandi_prices: [{ available: false }, { available: false }] });
   });
 });

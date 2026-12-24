@@ -4,9 +4,13 @@ services:
   - type: web
     name: iofarms-api
     runtime: node
-    rootDir: server
-    buildCommand: npm install && npm run build
+    plan: free
+    # Paths are from the top of the repository, not from this file.
+    rootDir: IOTREX/server
+    # NODE_ENV=production skips dev packages, and TypeScript is one of them.
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: node dist/index.js
+    healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
         value: production
@@ -24,12 +28,26 @@ services:
         sync: false
       - key: DATA_GOV_API_KEY
         sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_NUMBER
+        sync: false
 
-  - type: web
-    name: iofarms-ai-workers
-    runtime: docker
-    rootDir: ai-workers
-    dockerfilePath: ./Dockerfile
-    envVars:
-      - key: PORT
-        value: 8000
+  # The AI worker needs about 720 MB of memory for Crop Doctor, so Render's free 512 MB is too small.
+  # Uncomment to run it on a paid plan (2 GB), then set AI_WORKERS_URL above to its address.
+  # - type: web
+  #   name: iofarms-ai-workers
+  #   runtime: docker
+  #   plan: standard
+  #   dockerfilePath: ./IOTREX/ai-workers/Dockerfile
+  #   dockerContext: ./IOTREX/ai-workers
+  #   healthCheckPath: /health
+  #   envVars:
+  #     - key: PORT
+  #       value: 8000

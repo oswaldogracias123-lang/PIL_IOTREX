@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyRunEvent, buildFarmSnapshot, EMPTY_RUN, streamFarmCheck, withZoneNames, zoneNamesOf, type RunEvent } from '@/lib/farmAgents';
 import { agentsText } from '@/i18n/agents';
+import hi from '@/i18n/hi';
+import mr from '@/i18n/mr';
 import type { FarmSummary } from '@/types/iotrex';
 
 const farm = {
@@ -49,7 +51,7 @@ describe('farm agents', () => {
   it('has the same texts in every language', () => {
     const keys = (value: object, path = ''): string[] =>
       Object.entries(value).flatMap(([k, v]) => (typeof v === 'object' ? keys(v as object, `${path}${k}.`) : [path + k])).filter((k) => !k.startsWith('errors.'));
-    expect(keys(agentsText.hi)).toEqual(keys(agentsText.en));
-    expect(keys(agentsText.mr)).toEqual(keys(agentsText.en));
+    expect(keys(hi.agents)).toEqual(keys(agentsText));
+    expect(keys(mr.agents)).toEqual(keys(agentsText));
   });
 });

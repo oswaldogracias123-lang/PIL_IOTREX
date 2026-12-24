@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.anomaly_engine import classify_area_state, deduplicate_alerts, get_model_registry
-from app.crop_doctor_cv import analyze_plant_image
+from app.crop_doctor_cv import WEIGHTS_DIR, analyze_plant_image
 from app.drone_cv import assess_drone_image_quality
 from app.ftw_rgb_boundary import (
     detect_all_fields_ftw_rgb,
@@ -35,6 +35,7 @@ app.add_middleware(
 
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+MODEL_FILES = ("plant.pt", "best.pt", "ftw_india_rgb_effb3.pt", "sam2.1_b.pt")
 
 
 @app.exception_handler(InvalidUploadError)
@@ -87,6 +88,8 @@ class AlertDedupeRequest(BaseModel):
 def health() -> dict[str, Any]:
     return {
         "service": "iotrex-ai-workers",
+        # Without a file its feature still answers, but worse, and nobody would notice.
+        "missing_model_files": [name for name in MODEL_FILES if not (WEIGHTS_DIR / name).exists()],
         "status": "ok",
         "models": get_model_registry(),
     }

@@ -323,7 +323,7 @@ export function CropDoctorPage() {
                         }}
                         className="pointer-events-none absolute rounded px-1.5 py-0.5 text-[10px] font-bold text-white shadow"
                       >
-                        {det.label}{result.certain ? ` · ${Math.round(det.confidence * 100)}%` : ''}
+                        {det.label}{det.label !== 'Not sure' ? ` · ${Math.round(det.confidence * 100)}%` : ''}
                       </div>
                     );
                   })}
@@ -368,8 +368,8 @@ export function CropDoctorPage() {
         >
           {!result.certain ? (
             <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              The AI is not sure about this photo, so it does not name a plant or disease. Take a sharp, close photo of
-              one leaf in daylight and try again.
+              The AI is not sure about this photo, so take the result as a guess. For a better one, take a sharp, close
+              photo of one leaf in daylight.
             </div>
           ) : null}
           {/* Auto-Identified Plant Summary Strip */}

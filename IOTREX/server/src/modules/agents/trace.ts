@@ -36,6 +36,8 @@ export interface ActionResult {
 }
 
 export type FinalReport = Omit<Report, 'actions'> & { actions: ActionResult[];
+  /** What the farmer can add to get better advice. */
+  missing_data: string[];
   failed_agents: AgentId[];
   /** True when Core could not finish, so the agents' advice is listed without being compared. */
   partial: boolean;
