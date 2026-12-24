@@ -29,6 +29,7 @@
 // WIFI_SSID, WIFI_PASS, SUPABASE_URL & SUPABASE_ANON_KEY are loaded from gitignored secrets.h
 // (Copy secrets.example.h -> secrets.h when setting up on a new machine.)
 static const char* SUPABASE_TABLE = "iotrex_live_telemetry";
+static const char* NODE_ID        = "main-node-1";
 
 // ===================== EXACT ADIY R32 PINS =====================
 static const int PIN_RAIN       = 34; // ADC1_CH6 (input-only)
@@ -54,6 +55,11 @@ static const int RAIN_WET_THRESHOLD = 2200;
 static const uint32_t REPORT_INTERVAL_MS = 3000UL;
 static const uint32_t WIFI_RETRY_MS      = 20000UL;
 
+// Pump safety. The app sends its own time limit; this one holds even if that is ever wrong.
+static const uint32_t PUMP_MAX_RUN_MS    = 30UL * 60UL * 1000UL;
+// Without a fresh answer from the server the app could no longer stop the pump, so it stops itself.
+static const uint32_t PUMP_LINK_LOST_MS  = 30000UL;
+
 // ===================== STATE =====================
 HardwareSerial Zone1Serial(2);
 HardwareSerial Zone2Serial(1);
@@ -66,6 +72,16 @@ uint32_t lastZone1Ms = 0;
 uint32_t lastZone2Ms = 0;
 
 bool pumpOn = false;
+bool rainWet = false;
+
+// Latest pump command from the app
+long     pumpCmdId      = -1;    // -1 = none received since boot
+bool     pumpCmdOn      = false;
+uint32_t pumpCmdStartMs = 0;     // when this command arrived
+uint32_t pumpCmdRunMs   = 0;     // how long it may run
+uint32_t pumpCmdOkMs    = 0;     // last good answer from the server
+long     pumpEndedId    = -1;    // a command that was ended here never starts the pump again
+const char* pumpNote    = "";    // why the pump stopped: "rain", "timer", "link_lost"
 uint32_t lastReportMs = 0;
 uint32_t lastWifiTryMs = 0;
 String matchedSsid = WIFI_SSID;
@@ -211,6 +227,64 @@ void uploadToSupabase(const String& payloadJson) {
   http.end();
 }
 
+// Asks the server what the pump should do. Answer: "command id|1 or 0|seconds left"
+void fetchPumpCommand() {
+  if (WiFi.status() != WL_CONNECTED || strlen(SUPABASE_ANON_KEY) < 10) return;
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.setTimeout(4000);
+  String endpoint = String(SUPABASE_URL) + "/rest/v1/rpc/iotrex_pump_state?p_node=" + NODE_ID;
+  if (!http.begin(client, endpoint)) return;
+  http.addHeader("apikey", SUPABASE_ANON_KEY);
+
+  int code = http.GET();
+  if (code == 200) {
+    String body = http.getString();
+    body.replace("\"", "");
+    body.trim();
+    long id = 0, seconds = 0;
+    int on = 0;
+    if (sscanf(body.c_str(), "%ld|%d|%ld", &id, &on, &seconds) == 3) {
+      uint32_t now = millis();
+      pumpCmdOkMs = now;
+      if (id != pumpCmdId) {
+        // A command from before a restart is not carried on: the pump always stays OFF after boot.
+        if (pumpCmdId == -1) pumpEndedId = id;
+        pumpCmdId = id;
+        pumpCmdStartMs = now;
+        pumpCmdRunMs = (uint32_t)constrain(seconds, 0L, (long)(PUMP_MAX_RUN_MS / 1000UL)) * 1000UL;
+        pumpNote = "";
+      }
+      pumpCmdOn = (on == 1);
+    }
+  } else {
+    Serial.print("{\"pump_command_http\":");
+    Serial.print(code);
+    Serial.println("}");
+  }
+  http.end();
+}
+
+// Runs on every pass of the loop, so the pump also stops while the internet is down.
+void updatePump() {
+  uint32_t now = millis();
+  bool want = pumpCmdOn && pumpCmdId > 0 && pumpCmdId != pumpEndedId;
+  if (want) {
+    const char* reason = "";
+    if (rainWet) reason = "rain";
+    else if (now - pumpCmdStartMs >= pumpCmdRunMs) reason = "timer";
+    else if (now - pumpCmdOkMs >= PUMP_LINK_LOST_MS) reason = "link_lost";
+    if (reason[0] != '\0') {
+      pumpEndedId = pumpCmdId;
+      pumpNote = reason;
+      want = false;
+    }
+  }
+  if (want != pumpOn) setPump(want);
+}
+
 // ===================== SETUP =====================
 void setup() {
   Serial.begin(115200);
@@ -239,6 +313,8 @@ void loop() {
   pollZoneSerial(Zone1Serial, zone1Buf, lastZone1Json, lastZone1Ms);
   pollZoneSerial(Zone2Serial, zone2Buf, lastZone2Json, lastZone2Ms);
 
+  updatePump();
+
   uint32_t now = millis();
 
   // Reconnect Wi-Fi cleanly if still disconnected after 20s
@@ -254,15 +330,15 @@ void loop() {
 
   int rainRaw      = readAdcAvg(PIN_RAIN);
   bool rainSensorConnected = (rainRaw > RAIN_MIN_CONNECTED);
-  bool rainWet     = (rainSensorConnected && rainRaw < RAIN_WET_THRESHOLD);
+  rainWet = (rainSensorConnected && rainRaw < RAIN_WET_THRESHOLD);
   int turbidityRaw = readAdcAvg(PIN_TURBIDITY);
   int tdsRaw       = readAdcAvg(PIN_TDS);
   int phRaw        = readAdcAvg(PIN_PH);
 
-  // Automatic safety interlock: shut pump OFF if rain is detected
-  if (rainWet && pumpOn) {
-    setPump(false);
-  }
+  // Read the newest command, then apply it with the safety rules (rain, timer, lost link)
+  fetchPumpCommand();
+  updatePump();
+  now = millis();
 
   // Expire stale sub-node packets after 15 seconds
   String z1 = (lastZone1Ms > 0 && (now - lastZone1Ms) < 15000UL) ? lastZone1Json : "null";
@@ -282,6 +358,7 @@ void loop() {
   json += "\"rain_raw\":" + String(rainRaw) + ",";
   json += "\"rain_detected\":" + String(rainWet ? "true" : "false") + ",";
   json += "\"pump_on\":" + String(pumpOn ? "true" : "false") + ",";
+  json += "\"pump_note\":\"" + String(pumpNote) + "\",";
   json += "\"turbidity_raw\":" + String(turbidityRaw) + ",";
   json += "\"tds_raw\":" + String(tdsRaw) + ",";
   json += "\"ph_raw\":" + String(phRaw) + ",";
@@ -293,7 +370,7 @@ void loop() {
 
   // Upload to Supabase SQL if connected
   if (wifiOk && strlen(SUPABASE_ANON_KEY) >= 10) {
-    String dbRow = "{\"node_id\":\"main-node-1\",\"payload\":" + json + "}";
+    String dbRow = "{\"node_id\":\"" + String(NODE_ID) + "\",\"payload\":" + json + "}";
     uploadToSupabase(dbRow);
   }
 }

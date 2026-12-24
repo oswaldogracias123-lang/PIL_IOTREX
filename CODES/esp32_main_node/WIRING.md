@@ -18,3 +18,10 @@
 arduino-cli compile --fqbn esp32:esp32:esp32 CODES/esp32_main_node
 arduino-cli upload -p /dev/cu.usbserial-120 --fqbn esp32:esp32:esp32 CODES/esp32_main_node
 ```
+
+## Manual Pump Control
+1. Run `IOTREX/supabase/migrations/010_manual_pump_control.sql` in the Supabase SQL Editor, then allow your account with the `INSERT` shown at its top.
+2. Flash this firmware.
+3. In the app, use **Water Pump** on the dashboard. The board checks for a new command every few seconds.
+
+The pump always stays OFF after a restart. It stops by itself when the time is up (30 minutes at most), when the rain sensor is wet, or when the server cannot be reached for 30 seconds. After any of these, press the button again to restart it. Keep a manual switch on the pump's power supply as well.

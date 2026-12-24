@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   Activity,
   CloudRain,
@@ -7,7 +7,6 @@ import {
   Gauge,
   IdCard,
   Info,
-  Power,
   ShieldCheck,
   Thermometer,
   Wind,
@@ -29,7 +28,7 @@ import {
   PeakSplineAreaChart,
   SliderProgressBar,
 } from '@/components/charts/FarmCharts';
-import { Button } from '@/components/ui/button';
+import { PumpControlCard } from '@/components/common/PumpControlCard';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SpotlightCard } from '@/components/ui/craft';
 import type { FarmHardwareConfig, FarmSummary } from '@/types/iotrex';
@@ -83,7 +82,6 @@ export function FarmHardwareNodesPanel({
 }: FarmHardwareNodesPanelProps) {
   const hw = farm.hardwareConfig ?? defaultHardwareForFarm(farm);
   const profile = farm.farmerProfile;
-  const [pumpActive, setPumpActive] = useState(false);
 
   const toTemp = (c: number) => (tempUnit === 'F' ? Math.round((c * 9) / 5 + 32) : c);
   const tempSuffix = tempUnit === 'F' ? '°F' : '°C';
@@ -131,13 +129,13 @@ export function FarmHardwareNodesPanel({
     const baseOffset = selectedZoneIndex !== null ? selectedZoneIndex * 2 : 0;
     return slots.map((time, idx) => ({
       time,
-      soilMoisture: Math.max(32, 68 - idx * 3 + (pumpActive ? 8 : 0) - baseOffset),
+      soilMoisture: Math.max(32, 68 - idx * 3 - baseOffset),
       temp: toTemp(23 + Math.round(Math.sin((idx / 5) * Math.PI) * 8)),
       airQuality: 390 + idx * 9,
       gasLevel: 12 + (idx % 3) * 2,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedZoneIndex, pumpActive, tempUnit]);
+  }, [selectedZoneIndex, tempUnit]);
 
   const waterQualityTrend = useMemo(() => {
     const slots = ['06:00', '10:00', '14:00', '18:00', '22:00'];
@@ -167,12 +165,14 @@ export function FarmHardwareNodesPanel({
 
   return (
     <div className="space-y-5">
+      {hw.mainNode.enabled ? <PumpControlCard /> : null}
+
       {hw.mainNode.enabled || zoneMetrics.length > 0 ? (
         <p className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            <strong>Simulated sensor data.</strong> No field sensors or pump are connected yet. These values only show how
-            the panel will look, so do not use them for farm decisions.
+            <strong>Simulated sensor data.</strong> The readings below are examples and do not come from your sensors, so do
+            not use them for farm decisions.
           </span>
         </p>
       ) : null}
@@ -182,7 +182,7 @@ export function FarmHardwareNodesPanel({
         <div className="space-y-3">
           <div>
             <h2 className="font-display text-base font-bold text-foreground">Farm Water &amp; Climate Controls</h2>
-            <p className="text-xs text-muted-foreground">Example of farm-wide status and irrigation pump control</p>
+            <p className="text-xs text-muted-foreground">Example of farm-wide rain and water readings</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
@@ -198,44 +198,6 @@ export function FarmHardwareNodesPanel({
                 <p className="text-xs font-medium text-muted-foreground">Rain Status</p>
                 <p className="mt-1 font-display text-xl font-bold tracking-tight text-foreground">Dry</p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">No rain sensor connected</p>
-              </div>
-            </SpotlightCard>
-
-            {/* Individual Card 2: Water Pump Control */}
-            <SpotlightCard className="justify-between gap-3 p-5">
-              <div className="flex items-center justify-between">
-                <div
-                  className={cn(
-                    'flex h-10 w-10 items-center justify-center rounded-2xl ring-1 transition-colors',
-                    pumpActive
-                      ? 'bg-emerald-600 text-white ring-emerald-600'
-                      : 'bg-emerald-50 text-emerald-700 ring-emerald-200/70'
-                  )}
-                >
-                  <Power className="h-5 w-5" />
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setPumpActive((v) => !v)}
-                  className={cn(
-                    'h-7 rounded-full px-3 text-[11px] font-semibold',
-                    pumpActive
-                      ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                      : 'bg-[#F4F5F2] text-foreground hover:bg-emerald-100'
-                  )}
-                >
-                  {pumpActive ? 'Stop Pump' : 'Start Pump'}
-                </Button>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Water Pump</p>
-                <p className="mt-1 font-display text-xl font-bold tracking-tight text-foreground">
-                  {pumpActive ? 'Running' : 'Standby'}
-                </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {pumpActive ? 'Simulated only, no water is flowing' : 'No pump connected'}
-                </p>
               </div>
             </SpotlightCard>
 
